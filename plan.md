@@ -437,16 +437,16 @@ Estimates are rough dev-days for one experienced dev; each phase ends in a demoa
 
 **Done when:** a bundled sample caption stays in sync through seek/fullscreen, and every style control visibly applies without layout shift. _(Verified against the built content script in a mock-player harness; a live YouTube pass still needs a paired browser.)_
 
-### Phase 3 — Tap-to-sync editor (4–6 d)
+### Phase 3 — Tap-to-sync editor (4–6 d) — ✅ done 2026-11-20
 
-- [ ] Full-page editor route + draft storage per video/language.
-- [ ] Lyric paste, line splitting, language picker.
-- [ ] Tap/space stamping, undo, re-stamp, end-time editing, nudge.
-- [ ] Full validation from `packages/shared` with inline errors.
-- [ ] Preview against video; resume/discard drafts.
-- [ ] Tests for the timing state machine.
+- [x] Full-page editor route + draft storage per video/language.
+- [x] Lyric paste, line splitting, language picker.
+- [x] Tap/space stamping, undo, re-stamp, end-time editing, nudge.
+- [x] Full validation from `packages/shared` with inline errors.
+- [x] Preview against video; resume/discard drafts.
+- [x] Tests for the timing state machine.
 
-**Done when:** a 3-minute song can be captioned in under ~5 minutes of tapping, drafts survive reload, and invalid output is blocked with clear messages.
+**Done when:** a 3-minute song can be captioned in under ~5 minutes of tapping, drafts survive reload, and invalid output is blocked with clear messages. _(Draft round-trip and validation verified; the 5-minute authoring target needs a real user session with playback.)_
 
 ### Phase 4 — API + D1 (5–8 d)
 
@@ -596,3 +596,10 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
   - Demo fixture via `?ytc-demo=1` until the API supplies captions.
   - Verified against the **built** content script in a mock player: 640×360 overlay, demo line at 28 px, drag persisted `{x:26,y:40}`, nudge persisted `+50 ms`, hint rendered. 41 tests green.
   - Found and fixed a real WXT trap: the shadow host is 0×0 and its `all:initial!important` reset beats inline styles, so the inner container must be sized instead (recorded in risks).
+- **2026-11-20 — Phase 3 complete.**
+  - Full-page editor at `/editor.html?videoId=…`, opened from the popup, with an embedded YouTube player.
+  - Talks to the embed over the postMessage protocol (no remote script, MV3-safe); playback time is interpolated between `infoDelivery` messages. Verified live: 10 infoDelivery frames with advancing currentTime.
+  - Draft model in `lib/editor-model.ts`: stamping, previous-line closing, end inference, time parsing/formatting, validation via the shared schema (10 tests).
+  - Drafts persist in `storage.local` per video+language, auto-save with debounce, resume on open, discard with confirmation.
+  - Editor UI: lyric paste/split, language/title, per-line time editing, next-line prompt, live preview, issue list, play/pause + stamp + undo (Space / S / Ctrl+Z).
+  - 54 tests green; both builds green; editor rendered against the real YouTube embed in a harness.

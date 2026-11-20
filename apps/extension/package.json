@@ -9,7 +9,7 @@
     "build": "wxt build",
     "build:chrome": "wxt build -b chrome",
     "build:firefox": "wxt build -b firefox",
-    "typecheck": "vue-tsc --noEmit",
+    "typecheck": "wxt prepare && vue-tsc --noEmit",
     "zip": "wxt zip",
     "zip:firefox": "wxt zip -b firefox",
     "postinstall": "wxt prepare"
