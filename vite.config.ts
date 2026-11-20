@@ -1,31 +1,21 @@
 import { defineConfig } from "vite-plus";
-import vue from "@vitejs/plugin-vue";
-import ui from "@nuxt/ui/vite";
-import { crx } from "@crxjs/vite-plugin";
-import manifest from "./manifest.config.ts"
-import { fileURLToPath } from "node:url"
 
-// https://vite.dev/config/
+// Vite+ drives formatting, linting and tests for the whole workspace.
+// The extension build itself is owned by WXT (see apps/extension/wxt.config.ts),
+// the API build by Wrangler (see apps/api/wrangler.jsonc).
 export default defineConfig({
   staged: {
     "*": "vp check --fix",
   },
-  lint: { options: { typeAware: true, typeCheck: true } },
-  plugins: [
-    crx({ manifest }),
-    vue(),
-    ui()
-  ],
-  resolve: {
-    alias: {
-      "~": fileURLToPath(new URL(".", import.meta.url)),
+  lint: {
+    options: {
+      // Type-aware lint rules only. Full type checking (including .vue SFCs)
+      // is done by vue-tsc via `pnpm typecheck`, which understands Volar.
+      typeAware: true,
+      typeCheck: false,
     },
   },
-  server: {
-    cors: {
-      origin: [
-        /chrome-extension:\/\//,
-      ],
-    },
+  test: {
+    include: ["packages/**/*.test.ts", "apps/**/*.test.ts"],
   },
 });

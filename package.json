@@ -1,37 +1,26 @@
 {
   "name": "yt-captions",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vp dev",
-    "build": "vue-tsc -b && vp build",
-    "preview": "vp preview",
+    "dev": "pnpm -F @yt-captions/extension dev",
+    "dev:firefox": "pnpm -F @yt-captions/extension dev:firefox",
+    "build": "pnpm -F @yt-captions/extension build:chrome && pnpm -F @yt-captions/extension build:firefox",
+    "build:chrome": "pnpm -F @yt-captions/extension build:chrome",
+    "build:firefox": "pnpm -F @yt-captions/extension build:firefox",
+    "check": "vp check && pnpm typecheck",
+    "check:fix": "vp check --fix && pnpm typecheck",
+    "test": "vp test",
+    "typecheck": "pnpm -r --if-present typecheck",
     "prepare": "vp config"
   },
-  "dependencies": {
-    "@nuxt/ui": "^4.5.1",
-    "tailwindcss": "^4.2.2",
-    "vue": "^3.5.30",
-    "vue-router": "^4.6.4"
-  },
   "devDependencies": {
-    "@crxjs/vite-plugin": "^2.4.0",
-    "@types/chrome": "^0.1.38",
-    "@types/node": "^24.12.0",
-    "@vitejs/plugin-vue": "^6.0.5",
-    "@vue/tsconfig": "^0.9.0",
     "typescript": "~5.9.3",
-    "vite": "npm:@voidzero-dev/vite-plus-core@latest",
-    "vite-plus": "latest",
-    "vue-tsc": "^3.2.5"
+    "vite-plus": "^0.1.13"
   },
   "packageManager": "pnpm@10.32.1",
   "pnpm": {
-    "overrides": {
-      "vite": "npm:@voidzero-dev/vite-plus-core@latest",
-      "vitest": "npm:@voidzero-dev/vite-plus-test@latest"
-    },
     "onlyBuiltDependencies": [
       "esbuild",
       "vue-demi"

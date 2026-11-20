@@ -7,22 +7,36 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies / build output
 node_modules
 dist
 dist-ssr
-*.local
+.output
+.wxt
+.wrangler
+web-ext-artifacts
+*.tsbuildinfo
+stats.html
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+# Generated types
+auto-imports.d.ts
+components.d.ts
 
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
+*.local
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
-
-# Auto-generated type declarations
-auto-imports.d.ts
-components.d.ts

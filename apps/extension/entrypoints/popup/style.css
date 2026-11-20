@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+html,
+body,
+#app {
+  width: 380px;
+  min-height: 480px;
+  margin: 0;
+}

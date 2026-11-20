@@ -18,16 +18,16 @@ Users can:
 
 ### MVP (v1.0)
 
-| In | Out |
-| --- | --- |
-| Chrome (MV3) + Firefox (MV2) builds from one codebase | Safari, Edge store listing |
-| YouTube watch pages (`youtube.com/watch`) | YouTube Music, Shorts, embedded players |
-| Line-level timed captions | Word-level karaoke timing |
-| Tap-to-sync authoring in a full-page editor | SRT/VTT import, waveform editor |
-| Shadow-DOM overlay with full styling customization | In-video (burned-in) rendering |
-| Browse + choose + vote + report + leaderboard | Comments, playlists, social features |
-| Anonymous-first identity, optional Google sign-in | Email/password accounts |
-| Worker + D1 API, moderation queue, rate limits | Mobile app, web player |
+| In                                                    | Out                                     |
+| ----------------------------------------------------- | --------------------------------------- |
+| Chrome (MV3) + Firefox (MV2) builds from one codebase | Safari, Edge store listing              |
+| YouTube watch pages (`youtube.com/watch`)             | YouTube Music, Shorts, embedded players |
+| Line-level timed captions                             | Word-level karaoke timing               |
+| Tap-to-sync authoring in a full-page editor           | SRT/VTT import, waveform editor         |
+| Shadow-DOM overlay with full styling customization    | In-video (burned-in) rendering          |
+| Browse + choose + vote + report + leaderboard         | Comments, playlists, social features    |
+| Anonymous-first identity, optional Google sign-in     | Email/password accounts                 |
+| Worker + D1 API, moderation queue, rate limits        | Mobile app, web player                  |
 
 ### User journeys to support at launch
 
@@ -42,18 +42,18 @@ Users can:
 
 These were chosen deliberately; revisit only with a reason.
 
-| # | Decision | Rationale |
-| --- | --- | --- |
-| D1 | **WXT** as the extension framework (replaces CRXJS) | One codebase → Chrome MV3 + Firefox MV2 manifests, Vite HMR, shadow-root UI helper, `browser` API unification. CRXJS is Chrome-only and already broken here. |
-| D2 | **Line-level timing** (`{ start, end, text }`) | Covers music videos well; keeps editor, storage, and rendering simple. Data model leaves room for words later. |
-| D3 | **Tap-to-sync editor** in a full-page tab | Fastest way to author lyrics; popup is too cramped (Chrome caps at 800×600). |
-| D4 | **Shadow DOM overlay** mounted on the player container | Full styling freedom, no iframe postMessage plumbing, works with fullscreen/theater. |
-| D5 | **Anonymous-first, Google optional** | Viewing/voting works instantly; sign-in is only needed to claim credit, publish without review, and rank. |
-| D6 | **Cloudflare Workers + D1** backend in TypeScript | User directive. Replaces the old Go/Postgres/Valkey spec entirely. |
-| D7 | **D1 as system of record**, KV cache only when measured necessary | Indexed D1 reads are sub-millisecond; don't add cache complexity before there is traffic. |
-| D8 | Firefox ships **MV2**, Chrome **MV3** | Firefox MV3 makes host permissions opt-in, which breaks silent content-script injection on YouTube. MV2 stays auto-granted and is still supported. WXT handles the split. |
-| D9 | **pnpm workspace monorepo**: `apps/extension`, `apps/api`, `packages/shared` | Caption/segment/validation types are shared by client and server; one lockfile; atomic refactors. |
-| D10 | Keep **Vite+ (`vp`)** for format/lint/test, **plain Vite inside WXT** | WXT peer-depends on real `vite` ≥6.3.4; the `vite → @voidzero-dev/vite-plus-core` override must go. `vp check` / `vp test` still work. |
+| #   | Decision                                                                     | Rationale                                                                                                                                                                 |
+| --- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | **WXT** as the extension framework (replaces CRXJS)                          | One codebase → Chrome MV3 + Firefox MV2 manifests, Vite HMR, shadow-root UI helper, `browser` API unification. CRXJS is Chrome-only and already broken here.              |
+| D2  | **Line-level timing** (`{ start, end, text }`)                               | Covers music videos well; keeps editor, storage, and rendering simple. Data model leaves room for words later.                                                            |
+| D3  | **Tap-to-sync editor** in a full-page tab                                    | Fastest way to author lyrics; popup is too cramped (Chrome caps at 800×600).                                                                                              |
+| D4  | **Shadow DOM overlay** mounted on the player container                       | Full styling freedom, no iframe postMessage plumbing, works with fullscreen/theater.                                                                                      |
+| D5  | **Anonymous-first, Google optional**                                         | Viewing/voting works instantly; sign-in is only needed to claim credit, publish without review, and rank.                                                                 |
+| D6  | **Cloudflare Workers + D1** backend in TypeScript                            | User directive. Replaces the old Go/Postgres/Valkey spec entirely.                                                                                                        |
+| D7  | **D1 as system of record**, KV cache only when measured necessary            | Indexed D1 reads are sub-millisecond; don't add cache complexity before there is traffic.                                                                                 |
+| D8  | Firefox ships **MV2**, Chrome **MV3**                                        | Firefox MV3 makes host permissions opt-in, which breaks silent content-script injection on YouTube. MV2 stays auto-granted and is still supported. WXT handles the split. |
+| D9  | **pnpm workspace monorepo**: `apps/extension`, `apps/api`, `packages/shared` | Caption/segment/validation types are shared by client and server; one lockfile; atomic refactors.                                                                         |
+| D10 | Keep **Vite+ (`vp`)** for format/lint/test, **plain Vite inside WXT**        | WXT peer-depends on real `vite` ≥6.3.4; the `vite → @voidzero-dev/vite-plus-core` override must go. `vp check` / `vp test` still work.                                    |
 
 ---
 
@@ -126,16 +126,16 @@ yt-captions/
 
 ### Migration map for the current files
 
-| Current | Action |
-| --- | --- |
-| `manifest.config.ts`, `vite.config.ts` | Delete → `apps/extension/wxt.config.ts` |
-| `src/ui/action-popup/*` | Move to `apps/extension/entrypoints/popup/`; keep `App.vue` + `RouterView` shell |
-| `src/content-script/index.ts` | Rewrite as WXT content entrypoint (iframe stub is dead code) |
-| `api/AGENTS.md` | Rewrite for Workers + D1 (old Go/Postgres/Valkey spec is obsolete) |
-| `api/Dockerfile`, `api/docker-compose.yml`, `api/go.mod`, `api/go.sum` | Delete (no Go service) |
-| `dist/`, `auto-imports.d.ts`, `components.d.ts` | Delete (generated, and stale — references a deleted `HelloWorld.vue`) |
-| `README.md` | Rewrite as project readme |
-| `.vite-hooks/`, `tsconfig*.json`, `.vscode/` | Adapt to workspace layout |
+| Current                                                                | Action                                                                           |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `manifest.config.ts`, `vite.config.ts`                                 | Delete → `apps/extension/wxt.config.ts`                                          |
+| `src/ui/action-popup/*`                                                | Move to `apps/extension/entrypoints/popup/`; keep `App.vue` + `RouterView` shell |
+| `src/content-script/index.ts`                                          | Rewrite as WXT content entrypoint (iframe stub is dead code)                     |
+| `api/AGENTS.md`                                                        | Rewrite for Workers + D1 (old Go/Postgres/Valkey spec is obsolete)               |
+| `api/Dockerfile`, `api/docker-compose.yml`, `api/go.mod`, `api/go.sum` | Delete (no Go service)                                                           |
+| `dist/`, `auto-imports.d.ts`, `components.d.ts`                        | Delete (generated, and stale — references a deleted `HelloWorld.vue`)            |
+| `README.md`                                                            | Rewrite as project readme                                                        |
+| `.vite-hooks/`, `tsconfig*.json`, `.vscode/`                           | Adapt to workspace layout                                                        |
 
 > ⚠️ The repo has **zero commits**. First task is committing the current state before any restructuring.
 
@@ -241,22 +241,22 @@ Base: `https://api.<domain>/v1`. JSON only. Errors: `{ "error": "message", "code
 
 ### Endpoints
 
-| Method | Path | Auth | Rate limit | Notes |
-| --- | --- | --- | --- | --- |
-| GET | `/captions?video_id=&lang=&limit=5` | none | 120/min/IP | Published captions, `score DESC`, default 5, max 20 (picker needs more than overlay) |
-| GET | `/captions/:id` | none | 120/min | Full caption incl. segments |
-| POST | `/captions` | anon or JWT | 5/hour | Creates `pending` (anon) or `published` (Google) |
-| PUT | `/captions/:id` | owner | 10/hour | Owner only; edits reset reports/moderation state |
-| DELETE | `/captions/:id` | owner | 10/hour | Soft delete → `removed` |
-| POST | `/captions/:id/vote` | anon or JWT | 100/hour | Upsert `-1/1`, recompute counts in same batch |
-| DELETE | `/captions/:id/vote` | anon or JWT | — | Retract vote |
-| POST | `/captions/:id/report` | anon or JWT | 20/hour | Unique per user; 5 reports → auto `hidden` |
-| GET | `/videos/:videoId/languages` | none | 120/min | Languages with ≥1 published caption |
-| GET | `/me/submissions` | JWT | — | Own captions (all statuses) |
-| GET | `/leaderboard` | none | 60/min | Snapshot table, top 100 |
-| POST | `/auth/google/start` | none | 20/min | Starts Worker-mediated OAuth |
-| POST | `/auth/token` | none | 20/min | Exchanges one-time code + PKCE verifier → JWT |
-| GET | `/health` | none | — | Version + D1 ping |
+| Method | Path                                | Auth        | Rate limit | Notes                                                                                |
+| ------ | ----------------------------------- | ----------- | ---------- | ------------------------------------------------------------------------------------ |
+| GET    | `/captions?video_id=&lang=&limit=5` | none        | 120/min/IP | Published captions, `score DESC`, default 5, max 20 (picker needs more than overlay) |
+| GET    | `/captions/:id`                     | none        | 120/min    | Full caption incl. segments                                                          |
+| POST   | `/captions`                         | anon or JWT | 5/hour     | Creates `pending` (anon) or `published` (Google)                                     |
+| PUT    | `/captions/:id`                     | owner       | 10/hour    | Owner only; edits reset reports/moderation state                                     |
+| DELETE | `/captions/:id`                     | owner       | 10/hour    | Soft delete → `removed`                                                              |
+| POST   | `/captions/:id/vote`                | anon or JWT | 100/hour   | Upsert `-1/1`, recompute counts in same batch                                        |
+| DELETE | `/captions/:id/vote`                | anon or JWT | —          | Retract vote                                                                         |
+| POST   | `/captions/:id/report`              | anon or JWT | 20/hour    | Unique per user; 5 reports → auto `hidden`                                           |
+| GET    | `/videos/:videoId/languages`        | none        | 120/min    | Languages with ≥1 published caption                                                  |
+| GET    | `/me/submissions`                   | JWT         | —          | Own captions (all statuses)                                                          |
+| GET    | `/leaderboard`                      | none        | 60/min     | Snapshot table, top 100                                                              |
+| POST   | `/auth/google/start`                | none        | 20/min     | Starts Worker-mediated OAuth                                                         |
+| POST   | `/auth/token`                       | none        | 20/min     | Exchanges one-time code + PKCE verifier → JWT                                        |
+| GET    | `/health`                           | none        | —          | Version + D1 ping                                                                    |
 
 Admin (behind Cloudflare Access, not public): `GET /admin/queue`, `POST /admin/moderate`.
 
@@ -276,7 +276,7 @@ Admin (behind Cloudflare Access, not public): `GET /admin/queue`, `POST /admin/m
 
 Validation (in `packages/shared`, used by client **and** server):
 
-- 1–2,000 lines; total payload ≤ 256 KB; video_id matches `^[A-Za-z0-9_-]{11}$`.
+- 1–2,000 lines; total payload ≤ 256 KB; video*id matches `^[A-Za-z0-9*-]{11}$`.
 - `start < end`, `end - start ≥ 300 ms`, first `start ≥ 0`, duration ≤ 3 h.
 - Lines must not overlap; strictly non-decreasing starts.
 - No zero-length/whitespace text; per-line ≤ 500 chars; max 40% duplicate line ratio.
@@ -311,13 +311,13 @@ Validation (in `packages/shared`, used by client **and** server):
 
 ### Entrypoints
 
-| Entrypoint | Responsibility |
-| --- | --- |
+| Entrypoint      | Responsibility                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `background.ts` | Single API client, session/JWT, anon id, response cache (5 min), message router (`getVideoContext`, `getCaptions`, `vote`, `submit`…) |
-| `content.ts` | Runs at `document_idle` on `*://*.youtube.com/*`; detects video changes (SPA), owns the player bridge, mounts overlay shadow root |
-| `overlay/` | Vue UI in shadow root: caption lines, language/version picker, sync nudge, quick style toggle |
-| `popup/` | Vue + Nuxt UI, 3 routes: **Submit**, **Browse**, **Settings** |
-| `editor/` | Full-page tap-to-sync authoring (opened via `browser.tabs.create`) |
+| `content.ts`    | Runs at `document_idle` on `*://*.youtube.com/*`; detects video changes (SPA), owns the player bridge, mounts overlay shadow root     |
+| `overlay/`      | Vue UI in shadow root: caption lines, language/version picker, sync nudge, quick style toggle                                         |
+| `popup/`        | Vue + Nuxt UI, 3 routes: **Submit**, **Browse**, **Settings**                                                                         |
+| `editor/`       | Full-page tap-to-sync authoring (opened via `browser.tabs.create`)                                                                    |
 
 ### Video detection (SPA-safe)
 
@@ -348,17 +348,28 @@ Presets: Bottom center (default), Above controls, Top, Custom (drag). Plus globa
 
 ```ts
 type Settings = {
-  defaultLanguage: string | null      // auto-detect from video, else this
-  enabled: boolean
-  style: { fontSize; fontFamily; weight; color; background; bgOpacity;
-           radius; padding; shadow; maxWidth; lineGap }
-  position: 'bottom' | 'above-controls' | 'top' | 'custom'
-  customPosition: { x: number; y: number }
-  syncOffsetMs: number
-  hideNativeCaptions: boolean
-  showPickerOnMultiple: boolean
-  preferredCaption: Record<string, string>   // `${videoId}:${lang}` → captionId
-}
+  defaultLanguage: string | null; // auto-detect from video, else this
+  enabled: boolean;
+  style: {
+    fontSize;
+    fontFamily;
+    weight;
+    color;
+    background;
+    bgOpacity;
+    radius;
+    padding;
+    shadow;
+    maxWidth;
+    lineGap;
+  };
+  position: "bottom" | "above-controls" | "top" | "custom";
+  customPosition: { x: number; y: number };
+  syncOffsetMs: number;
+  hideNativeCaptions: boolean;
+  showPickerOnMultiple: boolean;
+  preferredCaption: Record<string, string>; // `${videoId}:${lang}` → captionId
+};
 ```
 
 - Validated with zod; versioned (`schemaVersion`) with migrations.
@@ -394,14 +405,14 @@ type Settings = {
 
 Estimates are rough dev-days for one experienced dev; each phase ends in a demoable state.
 
-### Phase 0 — Baseline & migration (1–2 d)
+### Phase 0 — Baseline & migration (1–2 d) — ✅ done 2026-11-20
 
-- [ ] Commit the current state (`git add -A && git commit`) — the repo has zero commits.
-- [ ] Delete dead scaffolding: Go `api/*`, `dist/`, stale `auto-imports.d.ts` / `components.d.ts`, CRXJS config.
-- [ ] Scaffold pnpm workspace (`apps/extension`, `apps/api`, `packages/shared`).
-- [ ] Add WXT; remove the `vite → vite-plus-core` pnpm override; keep `vp` for `check`/`test`.
-- [ ] Spike: WXT + Nuxt UI v4 + Tailwind 4 in the popup **and** in a shadow-root content UI.
-- [ ] Rewrite `AGENTS.md` + `api/AGENTS.md` for the new stack; fix `.gitignore` (`.wxt/`, `.output/`).
+- [x] Commit the current state (`git add -A && git commit`) — the repo has zero commits.
+- [x] Delete dead scaffolding: Go `api/*`, `dist/`, stale `auto-imports.d.ts` / `components.d.ts`, CRXJS config.
+- [x] Scaffold pnpm workspace (`apps/extension`, `apps/api`, `packages/shared`).
+- [x] Add WXT; remove the `vite → vite-plus-core` pnpm override; keep `vp` for `check`/`test`.
+- [x] Spike: WXT + Nuxt UI v4 + Tailwind 4 in the popup **and** in a shadow-root content UI.
+- [x] Rewrite `AGENTS.md` + `api/AGENTS.md` for the new stack; fix `.gitignore` (`.wxt/`, `.output/`).
 
 **Done when:** `wxt build -b chrome` and `wxt build -b firefox` produce loadable extensions with the popup shell, and `vp check` is clean.
 
@@ -486,14 +497,14 @@ Estimates are rough dev-days for one experienced dev; each phase ends in a demoa
 
 ## 9. Testing strategy
 
-| Layer | Tool | Coverage |
-| --- | --- | --- |
-| Shared validation/timing | Vitest (`vp test`) | schemas, hash, overlap/monotonic rules, settings migrations |
-| API | `@cloudflare/vitest-pool-workers` | every endpoint, auth, quotas, duplicate detection, report threshold, D1 migrations |
-| Extension logic | Vitest | video-id parsing, player bridge state machine, draft store |
-| E2E | Playwright (Chromium with unpacked extension) | view → choose → vote → report; submit journey against local Worker |
-| Firefox | `web-ext run` + manual checklist | overlay, fullscreen, storage sync, sign-in |
-| Visual | Playwright screenshots of overlay presets | position/size/contrast regressions |
+| Layer                    | Tool                                          | Coverage                                                                           |
+| ------------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Shared validation/timing | Vitest (`vp test`)                            | schemas, hash, overlap/monotonic rules, settings migrations                        |
+| API                      | `@cloudflare/vitest-pool-workers`             | every endpoint, auth, quotas, duplicate detection, report threshold, D1 migrations |
+| Extension logic          | Vitest                                        | video-id parsing, player bridge state machine, draft store                         |
+| E2E                      | Playwright (Chromium with unpacked extension) | view → choose → vote → report; submit journey against local Worker                 |
+| Firefox                  | `web-ext run` + manual checklist              | overlay, fullscreen, storage sync, sign-in                                         |
+| Visual                   | Playwright screenshots of overlay presets     | position/size/contrast regressions                                                 |
 
 CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typecheck, D1 migration dry-run. Deploy staging on merge to `main`; production on tag.
 
@@ -501,31 +512,31 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
 
 ## 10. Risks & mitigations
 
-| Risk | Impact | Mitigation |
-| --- | --- | --- |
-| WXT vs Vite+ version conflict | build deadlock | Remove the `vite` override globally; WXT uses real Vite. Keep `vp` only for lint/format/test. Spike in Phase 0; fallback = plain Vite scripts. |
-| Nuxt UI 4 + WXT/Tailwind 4 quirks | popup or shadow UI fails to build | Phase 0 spike covers popup **and** content UI before anything else is built; fallback = Nuxt UI in popup only, hand-rolled CSS in overlay. |
-| YouTube DOM/player changes | overlay breaks silently | Single `player.ts` adapter, selector fallbacks, video-id observer, version pin in error reports. |
-| Firefox MV3 host permission friction | silent injection fails | Ship Firefox MV2 (D8). |
-| D1 single-writer throughput & 2 MB rows | slow writes, rejected big captions | 256 KB cap, batch writes, indexed reads, KV cache only if p95 regresses. |
-| Anonymous identity is spoofable | spam, vote stuffing | Anonymous submissions go to moderation; quotas + burst limits + duplicate hash; Google users publish directly. |
-| Google OAuth in extensions | sign-in impossible on one browser | Worker-mediated PKCE flow (no client secret in extension) validated in Phase 6; sign-in is optional so it never blocks MVP. |
-| Copyright of submitted lyrics | takedowns/legal | Report + moderation workflow, DMCA page, no ads/monetization at launch, clear ToS placing responsibility on submitters. |
-| Store review (remote code, permissions, single purpose) | rejection | No remote scripts, YouTube-only host permission, privacy policy, minimal permission list. |
-| Repo has no commits | data loss during restructure | Phase 0 first task; commit before touching anything. |
+| Risk                                                    | Impact                             | Mitigation                                                                                                                                     |
+| ------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| WXT vs Vite+ version conflict                           | build deadlock                     | Remove the `vite` override globally; WXT uses real Vite. Keep `vp` only for lint/format/test. Spike in Phase 0; fallback = plain Vite scripts. |
+| Nuxt UI 4 + WXT/Tailwind 4 quirks                       | popup or shadow UI fails to build  | Phase 0 spike covers popup **and** content UI before anything else is built; fallback = Nuxt UI in popup only, hand-rolled CSS in overlay.     |
+| YouTube DOM/player changes                              | overlay breaks silently            | Single `player.ts` adapter, selector fallbacks, video-id observer, version pin in error reports.                                               |
+| Firefox MV3 host permission friction                    | silent injection fails             | Ship Firefox MV2 (D8).                                                                                                                         |
+| D1 single-writer throughput & 2 MB rows                 | slow writes, rejected big captions | 256 KB cap, batch writes, indexed reads, KV cache only if p95 regresses.                                                                       |
+| Anonymous identity is spoofable                         | spam, vote stuffing                | Anonymous submissions go to moderation; quotas + burst limits + duplicate hash; Google users publish directly.                                 |
+| Google OAuth in extensions                              | sign-in impossible on one browser  | Worker-mediated PKCE flow (no client secret in extension) validated in Phase 6; sign-in is optional so it never blocks MVP.                    |
+| Copyright of submitted lyrics                           | takedowns/legal                    | Report + moderation workflow, DMCA page, no ads/monetization at launch, clear ToS placing responsibility on submitters.                        |
+| Store review (remote code, permissions, single purpose) | rejection                          | No remote scripts, YouTube-only host permission, privacy policy, minimal permission list.                                                      |
+| Repo has no commits                                     | data loss during restructure       | Phase 0 first task; commit before touching anything.                                                                                           |
 
 ---
 
 ## 11. Open decisions (need a call before the owning phase)
 
 1. **Worker routing**: Hono (tiny, Workers-native, good middleware/validation) vs a plain `fetch` router. Recommendation: **Hono** for the API; it is not the Go-era "no framework" constraint and stays under a few KB.
-2. **Monorepo move**: confirm `apps/extension` + `apps/api` + `packages/shared` restructure (vs keeping the extension at the repo root). Recommendation: **move**.
+2. **Monorepo move**: ✅ resolved — `apps/extension` + `packages/shared` landed in Phase 0 (API app follows in Phase 4).
 3. **Naming**: public app name, domain, Chrome/Firefox store listing name, OAuth consent screen branding.
 4. **Anonymous submissions**: require moderation review (recommended) or publish immediately with post-hoc reports?
 5. **YouTube Music** (`music.youtube.com`) in v1? Recommendation: **no**, but keep the player adapter capable.
 6. **Leaderboard metric**: total upvotes received (recommended) vs net score vs submissions count.
 7. **Admin access**: Cloudflare Access (email OTP) vs a static admin token. Recommendation: **Access**.
-8. **Keep Vite+ at all?** Recommendation: keep it for `check`/`test`/hooks; drop its Vite from the extension build.
+8. **Keep Vite+ at all?** ✅ resolved — kept for format/lint/test and git hooks; its Vite override was dropped so WXT uses real Vite.
 
 ---
 
@@ -556,3 +567,16 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
 - [ ] Leaderboard reflects votes; Google sign-in works on both browsers.
 - [ ] API deployed on Workers + D1 with rate limits and tests; p95 < 150 ms under the target load.
 - [ ] Privacy policy, ToS, and takedown process published.
+
+---
+
+## 14. Status log
+
+- **2026-11-20 — Phase 0 complete.**
+  - Baseline scaffold committed (`e4add2c`); Go/CRXJS/demo scaffolding deleted.
+  - pnpm workspace: `apps/extension` (WXT 0.21.5) + `packages/shared`; `apps/api` reserved for Phase 4.
+  - WXT builds **Chrome MV3** and **Firefox MV2** (with gecko id) from one codebase.
+  - Nuxt UI 4 + Tailwind 4 verified in the popup (rendered headlessly); overlay uses plain CSS in a shadow root, as planned.
+  - Shared caption schema + semantic validation + duplicate hashing in `packages/shared` (16 tests).
+  - `pnpm check` (format + lint + vue-tsc + tsc) and `pnpm test` green.
+  - Deferred: shadow-root overlay still needs a real YouTube runtime check (Phases 1–2); extension ID/domain are placeholders.

@@ -75,25 +75,48 @@ These commands map to their corresponding tools. For example, `vp dev --port 300
 - [ ] Run `vp check` and `vp test` to validate changes.
 <!--VITE PLUS END-->
 
-
 <!-- YT-CAPTIONS START -->
+
 # Overview
-YT-CAPTIONS is a browser extension that allows user to submit captions for YouTube videos, thus allowing the community to get the captions that might be missing from the actual YouTube captions. This extensions caters mostly towards music videos but can be used for other videos as well.
-The extensions popup would be a vuejs application written in Typescript. It would use Nuxt UI (latest / https://ui.nuxt.com/docs/getting-started) for vue.
 
-There would be these pages in the popup:
+YT-CAPTIONS is a community captions/lyrics extension for YouTube (Chrome and
+Firefox). Users view community-submitted captions, choose between submissions,
+author new ones with a tap-to-sync editor, vote, report, and customize caption
+appearance (position, size, color, background, offset).
 
-- Submit: Allows user to submit captions for the current video
-- Submissions: List all the user submissions (allows read, delete)
-- Settings: Users can select default language, caption size / color etc
+Read `plan.md` before making architectural changes. It records the decisions
+(WXT, line-level timing, shadow-DOM overlay, anonymous-first auth, Workers + D1)
+and the phase breakdown.
 
-Users, will see the captions at the bottom of the video player just like youtube.
+# Layout
 
+```
+apps/extension   WXT extension (popup, content script, overlay, editor)
+apps/api         Cloudflare Worker + D1 (Phase 4, see apps/api/AGENTS.md)
+packages/shared  Caption schemas, validation, types shared by both sides
+```
 
-# Development
+The popup is a Vue 3 + Nuxt UI application. The overlay is a Vue app mounted in a
+shadow root inside the YouTube player, styled with plain CSS custom properties
+(Nuxt UI/Tailwind is intentionally not used inside the shadow root).
 
-## Design
+# Commands
 
-This project uses Nuxt UI. All the common changes to NUXT UI components should come from a `ui-config.ts` file.
+Use `pnpm` and `vp` — never npm/yarn, never install Vitest/Oxlint/Oxfmt directly.
+
+- `pnpm dev` / `pnpm dev:firefox` — WXT dev mode
+- `pnpm build` — production builds for both browsers
+- `pnpm check` / `pnpm check:fix` — format, lint, type checks
+- `pnpm test` — Vitest via Vite+
+- `pnpm typecheck` — vue-tsc for the extension
+
+# Design
+
+- Nuxt UI theme/config changes belong in `apps/extension/ui-config.ts`.
+- Shared caption/segment logic belongs in `packages/shared` and must be used by
+  both the client and the API. Never duplicate validation.
+- YouTube DOM access is isolated behind `apps/extension/lib/player.ts` (one file
+  to fix when YouTube changes).
+- Settings schema is versioned; add a migration when changing it.
 
 <!-- YT-CAPTIONS END -->
