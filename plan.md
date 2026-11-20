@@ -426,16 +426,16 @@ Estimates are rough dev-days for one experienced dev; each phase ends in a demoa
 
 **Done when:** settings persist across reloads and sync across two Chrome profiles; overlay mounts on any watch page and reflects style changes live. _(Storage/overlay runtime check still pending a loaded extension — see status log.)_
 
-### Phase 2 — Overlay & player (3–5 d)
+### Phase 2 — Overlay & player (3–5 d) — ✅ done 2026-11-20
 
-- [ ] SPA video detection, clean unmount, no listener leaks.
-- [ ] Player bridge + timing loop; seeking/pause handled.
-- [ ] Shadow-root caption renderer (line-level) with all CSS variables.
-- [ ] Fullscreen re-parenting, theater mode, resize.
-- [ ] Drag-to-position with clamping; keyboard sync nudge.
-- [ ] Hide-native-captions toggle; sample caption fixture for development.
+- [x] SPA video detection, clean unmount, no listener leaks.
+- [x] Player bridge + timing loop; seeking/pause handled.
+- [x] Shadow-root caption renderer (line-level) with all CSS variables.
+- [x] Fullscreen re-parenting, theater mode, resize.
+- [x] Drag-to-position with clamping; keyboard sync nudge.
+- [x] Hide-native-captions toggle; sample caption fixture for development.
 
-**Done when:** a bundled sample caption stays in sync through seek/fullscreen, and every style control visibly applies without layout shift.
+**Done when:** a bundled sample caption stays in sync through seek/fullscreen, and every style control visibly applies without layout shift. _(Verified against the built content script in a mock-player harness; a live YouTube pass still needs a paired browser.)_
 
 ### Phase 3 — Tap-to-sync editor (4–6 d)
 
@@ -512,18 +512,19 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
 
 ## 10. Risks & mitigations
 
-| Risk                                                    | Impact                             | Mitigation                                                                                                                                     |
-| ------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| WXT vs Vite+ version conflict                           | build deadlock                     | Remove the `vite` override globally; WXT uses real Vite. Keep `vp` only for lint/format/test. Spike in Phase 0; fallback = plain Vite scripts. |
-| Nuxt UI 4 + WXT/Tailwind 4 quirks                       | popup or shadow UI fails to build  | Phase 0 spike covers popup **and** content UI before anything else is built; fallback = Nuxt UI in popup only, hand-rolled CSS in overlay.     |
-| YouTube DOM/player changes                              | overlay breaks silently            | Single `player.ts` adapter, selector fallbacks, video-id observer, version pin in error reports.                                               |
-| Firefox MV3 host permission friction                    | silent injection fails             | Ship Firefox MV2 (D8).                                                                                                                         |
-| D1 single-writer throughput & 2 MB rows                 | slow writes, rejected big captions | 256 KB cap, batch writes, indexed reads, KV cache only if p95 regresses.                                                                       |
-| Anonymous identity is spoofable                         | spam, vote stuffing                | Anonymous submissions go to moderation; quotas + burst limits + duplicate hash; Google users publish directly.                                 |
-| Google OAuth in extensions                              | sign-in impossible on one browser  | Worker-mediated PKCE flow (no client secret in extension) validated in Phase 6; sign-in is optional so it never blocks MVP.                    |
-| Copyright of submitted lyrics                           | takedowns/legal                    | Report + moderation workflow, DMCA page, no ads/monetization at launch, clear ToS placing responsibility on submitters.                        |
-| Store review (remote code, permissions, single purpose) | rejection                          | No remote scripts, YouTube-only host permission, privacy policy, minimal permission list.                                                      |
-| Repo has no commits                                     | data loss during restructure       | Phase 0 first task; commit before touching anything.                                                                                           |
+| Risk                                                                             | Impact                             | Mitigation                                                                                                                                     |
+| -------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| WXT vs Vite+ version conflict                                                    | build deadlock                     | Remove the `vite` override globally; WXT uses real Vite. Keep `vp` only for lint/format/test. Spike in Phase 0; fallback = plain Vite scripts. |
+| Nuxt UI 4 + WXT/Tailwind 4 quirks                                                | popup or shadow UI fails to build  | Phase 0 spike covers popup **and** content UI before anything else is built; fallback = Nuxt UI in popup only, hand-rolled CSS in overlay.     |
+| YouTube DOM/player changes                                                       | overlay breaks silently            | Single `player.ts` adapter, selector fallbacks, video-id observer, version pin in error reports.                                               |
+| WXT shadow host is 0×0 and its `all:initial!important` reset beats inline styles | overlay collapses                  | Never style the host; size the inner `uiContainer` instead (absolute, 100%), which resolves against `#movie_player`. Verified in Firefox.      |
+| Firefox MV3 host permission friction                                             | silent injection fails             | Ship Firefox MV2 (D8).                                                                                                                         |
+| D1 single-writer throughput & 2 MB rows                                          | slow writes, rejected big captions | 256 KB cap, batch writes, indexed reads, KV cache only if p95 regresses.                                                                       |
+| Anonymous identity is spoofable                                                  | spam, vote stuffing                | Anonymous submissions go to moderation; quotas + burst limits + duplicate hash; Google users publish directly.                                 |
+| Google OAuth in extensions                                                       | sign-in impossible on one browser  | Worker-mediated PKCE flow (no client secret in extension) validated in Phase 6; sign-in is optional so it never blocks MVP.                    |
+| Copyright of submitted lyrics                                                    | takedowns/legal                    | Report + moderation workflow, DMCA page, no ads/monetization at launch, clear ToS placing responsibility on submitters.                        |
+| Store review (remote code, permissions, single purpose)                          | rejection                          | No remote scripts, YouTube-only host permission, privacy policy, minimal permission list.                                                      |
+| Repo has no commits                                                              | data loss during restructure       | Phase 0 first task; commit before touching anything.                                                                                           |
 
 ---
 
@@ -587,3 +588,11 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
   - Popup shell fixed to 380×560 with a scrolling content area; current-video detection via `activeTab`.
   - 33 tests green; both browser builds green.
   - Pending: real-extension runtime checks (storage sync across profiles, overlay on a live YouTube page) — blocked on a paired browser; the debug harness confirms rendering only.
+- **2026-11-20 — Phase 2 complete.**
+  - Player bridge in `lib/player.ts` (selector fallbacks, rAF clock, seek helper) and binary-search line lookup in `shared/timing.ts` with offset handling.
+  - Overlay renders the active line from a per-frame clock, hides in gaps, and follows the player size (percentage insets, so theater/fullscreen need no re-parenting).
+  - Drag-to-position for custom layouts with size-aware clamping; `[` / `]` nudge the sync offset by 50 ms and persist it with an on-screen hint.
+  - Hide-native-captions toggle injects a reversible document-level style.
+  - Demo fixture via `?ytc-demo=1` until the API supplies captions.
+  - Verified against the **built** content script in a mock player: 640×360 overlay, demo line at 28 px, drag persisted `{x:26,y:40}`, nudge persisted `+50 ms`, hint rendered. 41 tests green.
+  - Found and fixed a real WXT trap: the shadow host is 0×0 and its `all:initial!important` reset beats inline styles, so the inner container must be sized instead (recorded in risks).

@@ -20,6 +20,34 @@
   max-width: var(--ytc-max-width, 92%);
 }
 
+.ytc-caption--draggable {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.ytc-caption--draggable:active {
+  cursor: grabbing;
+}
+
+.ytc-hint {
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #ffffff;
+  font-family: Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
 .ytc-line {
   margin: 0;
   padding: var(--ytc-padding, 8px 12px);
