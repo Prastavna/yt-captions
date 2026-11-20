@@ -416,15 +416,15 @@ Estimates are rough dev-days for one experienced dev; each phase ends in a demoa
 
 **Done when:** `wxt build -b chrome` and `wxt build -b firefox` produce loadable extensions with the popup shell, and `vp check` is clean.
 
-### Phase 1 — Extension shell & settings (3–5 d)
+### Phase 1 — Extension shell & settings (3–5 d) — ✅ done 2026-11-20
 
-- [ ] Background, content, popup, overlay entrypoints wired.
-- [ ] Settings schema + storage + sync + migration scaffold.
-- [ ] Settings UI with live preview; presets; reset.
-- [ ] Popup router (Submit / Browse / Settings) with Nuxt UI; `ui-config.ts` theme.
-- [ ] Unit tests for settings validation and merging.
+- [x] Background, content, popup, overlay entrypoints wired.
+- [x] Settings schema + storage + sync + migration scaffold.
+- [x] Settings UI with live preview; presets; reset.
+- [x] Popup router (Submit / Browse / Settings) with Nuxt UI; `ui-config.ts` theme.
+- [x] Unit tests for settings validation and merging.
 
-**Done when:** settings persist across reloads and sync across two Chrome profiles; overlay mounts on any watch page and reflects style changes live.
+**Done when:** settings persist across reloads and sync across two Chrome profiles; overlay mounts on any watch page and reflects style changes live. _(Storage/overlay runtime check still pending a loaded extension — see status log.)_
 
 ### Phase 2 — Overlay & player (3–5 d)
 
@@ -580,3 +580,10 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
   - Shared caption schema + semantic validation + duplicate hashing in `packages/shared` (16 tests).
   - `pnpm check` (format + lint + vue-tsc + tsc) and `pnpm test` green.
   - Deferred: shadow-root overlay still needs a real YouTube runtime check (Phases 1–2); extension ID/domain are placeholders.
+- **2026-11-20 — Phase 1 complete.**
+  - Settings model in `packages/shared` (zod schema, defaults, presets, deep-merge parse, versioned migration scaffold).
+  - Settings stored in `storage.sync`, watched live by the content script; overlay styles react to changes.
+  - Settings page with live 16:9 preview, 3 presets, reset, style/position/playback controls (verified by headless render).
+  - Popup shell fixed to 380×560 with a scrolling content area; current-video detection via `activeTab`.
+  - 33 tests green; both browser builds green.
+  - Pending: real-extension runtime checks (storage sync across profiles, overlay on a live YouTube page) — blocked on a paired browser; the debug harness confirms rendering only.

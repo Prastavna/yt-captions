@@ -2,8 +2,10 @@ import { defineContentScript } from "wxt/utils/define-content-script";
 import { createShadowRootUi } from "wxt/utils/content-script-ui/shadow-root";
 import { createApp, type App } from "vue";
 import Overlay from "./Overlay.vue";
-import "./overlay.css";
+import "../../styles/caption.css";
 import { getVideoId } from "../../lib/video-id";
+import { overlayState } from "../../lib/overlay-state";
+import { loadSettings, watchSettings } from "../../lib/settings";
 
 interface OverlayUi {
   mount(): void;
@@ -17,6 +19,12 @@ export default defineContentScript({
 
   async main(ctx) {
     let ui: OverlayUi | null = null;
+
+    overlayState.settings = await loadSettings();
+    const unwatchSettings = watchSettings((settings) => {
+      overlayState.settings = settings;
+    });
+    ctx.onInvalidated(unwatchSettings);
 
     async function ensureMounted(): Promise<void> {
       if (ui !== null) return;

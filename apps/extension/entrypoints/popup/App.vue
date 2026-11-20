@@ -8,7 +8,7 @@ const tabs = [
 
 <template>
   <UApp>
-    <div class="bg-default flex min-h-[480px] w-[380px] flex-col">
+    <div class="bg-default flex h-[560px] w-[380px] flex-col">
       <nav class="border-default flex gap-1 border-b p-2">
         <RouterLink
           v-for="tab in tabs"
