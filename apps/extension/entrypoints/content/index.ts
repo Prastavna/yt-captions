@@ -2,7 +2,7 @@ import { defineContentScript } from "wxt/utils/define-content-script";
 import { createShadowRootUi } from "wxt/utils/content-script-ui/shadow-root";
 import { createApp, type App } from "vue";
 import { browser } from "wxt/browser";
-import { activeSegmentAt, parseSettings } from "@yt-captions/shared";
+import { activeSegmentAt, parseSettings, type CaptionSegment } from "@yt-captions/shared";
 import EditorDrawer from "./EditorDrawer.vue";
 import Overlay from "./Overlay.vue";
 import "../../styles/caption.css";
@@ -13,6 +13,7 @@ import { setNativeCaptionsHidden } from "../../lib/native-captions";
 import { overlayState, showOverlayHint } from "../../lib/overlay-state";
 import { createPlaybackClock } from "../../lib/player";
 import { loadSettings, settingsStorage, watchSettings } from "../../lib/settings";
+import { activeSubmissionFor, watchSubmissions } from "../../lib/submissions";
 import { getVideoId } from "../../lib/video-id";
 
 interface ShadowUi {
@@ -64,6 +65,8 @@ export default defineContentScript({
     let stopClock: (() => void) | null = null;
     let demoEnabled = isDemoEnabled(location.search);
     let lastText = "";
+    /** Caption saved by the author for this video, preferred over the fixture. */
+    let submittedCaption: readonly CaptionSegment[] = [];
 
     overlayState.settings = await loadSettings();
     setNativeCaptionsHidden(overlayState.settings.hideNativeCaptions);
@@ -71,11 +74,39 @@ export default defineContentScript({
     const unwatchSettings = watchSettings((settings) => {
       overlayState.settings = settings;
       setNativeCaptionsHidden(settings.hideNativeCaptions);
+      void refreshSubmittedCaption();
     });
     ctx.onInvalidated(unwatchSettings);
 
+    const unwatchSubmissions = watchSubmissions(() => {
+      void refreshSubmittedCaption();
+    });
+    ctx.onInvalidated(unwatchSubmissions);
+
+    async function refreshSubmittedCaption(): Promise<void> {
+      const videoId = getVideoId(location.href);
+      if (videoId === null) {
+        submittedCaption = [];
+        return;
+      }
+
+      const submission = await activeSubmissionFor(videoId, overlayState.settings.defaultLanguage);
+      // The user may have navigated while storage was being read.
+      if (getVideoId(location.href) !== videoId) return;
+
+      submittedCaption = submission?.segments ?? [];
+      lastText = "";
+      if (submittedCaption.length === 0) overlayState.text = "";
+    }
+
     function renderFrame(timeSeconds: number): void {
-      const caption = overlayState.settings.enabled ? (demoEnabled ? DEMO_CAPTION : null) : null;
+      const caption = overlayState.settings.enabled
+        ? submittedCaption.length > 0
+          ? submittedCaption
+          : demoEnabled
+            ? DEMO_CAPTION
+            : null
+        : null;
 
       const active =
         caption === null
@@ -307,11 +338,15 @@ export default defineContentScript({
       demoEnabled = isDemoEnabled(location.search);
       const videoId = getVideoId(location.href);
       if (videoId === null) {
+        submittedCaption = [];
+        overlayState.text = "";
+        lastText = "";
         teardownOverlay();
         closeDrawer();
         return;
       }
       if (drawer !== null && drawerVideoId !== videoId) closeDrawer();
+      void refreshSubmittedCaption();
       void ensureOverlay();
     }
 

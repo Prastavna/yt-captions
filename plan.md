@@ -391,7 +391,7 @@ type Settings = {
 5. Validation is the shared schema (`packages/shared`): overlaps, minimum duration, line limits; issues are listed before submitting. Repeated lines are not an error (songs have choruses).
 6. The drawer drives the **real** player (`lib/player.ts`): play/pause, seek, per-frame clock. While it is open the overlay adds the covered width to its right padding so centered captions stay visible.
 7. Keyboard: `S` stamp, `Space` play/pause, `Esc` close, `Alt+Shift+E` toggle (`Alt+E` is Chrome's menu on Linux/Windows). Key events inside the drawer are isolated from YouTube's shortcuts by the shadow root.
-8. Submit → `pending` for anonymous users (with a clear "under review" state).
+8. Submit saves a `pending` caption to `storage.local` per video+language and the overlay renders it immediately (newest wins, the default language is preferred). This is the author's copy; the API will sync it and add community publishing + moderation. Submitting again after an edit replaces the visible one because it is newer.
 
 ### Popup pages
 
@@ -621,4 +621,6 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
   - Shadow-root key isolation (`isolateEvents: true`): typing in the drawer cannot trigger YouTube shortcuts. Harness check: 0 page-level keydowns from two synthetic keys typed in the drawer, while page-level `S` still stamps.
   - Popup **Open editor** now messages the active tab and shows a reload hint if the content script is not there.
   - Fixed a validation false positive: the old ">40% duplicate lines" rule blocked ordinary songs (a 6-line chorus sung 4 times is 60% repeats). Repetition is no longer a validation error; `looksLikeFiller` (20+ lines from ≤3 distinct lines) is a conservative moderation signal instead, and the drawer only shows a non-blocking note.
+  - **Submit now does something.** It saves a `pending` submission (id, language, title, segments, createdAt) to `storage.local` and the overlay switches to it immediately — verified by importing/authoring, clicking Submit, and seeing the demo line replaced by "First submitted line" plus a "Submitted · pending" badge. Newest submission wins; the default language is preferred.
+  - Community publishing is still Phase 4/5: the button tooltip and toast say the caption is on this device only.
   - Verified in the built-bundle harness: 420×760 drawer, saved draft with 5 lines, `S` stamp persisted, SRT import produced 3 ready lines ("Imported 3 of 3 cues from SRT"), Esc closed the drawer and re-centered the caption, overlay padding-right `calc(4% + 240px)` at a 240 px overlap. 83 tests green; both builds green.

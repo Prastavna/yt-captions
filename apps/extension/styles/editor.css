@@ -440,6 +440,18 @@
   background: var(--ytc-editor-panel);
 }
 
+.ytc-drawer .ytc-drawer__footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ytc-drawer .ytc-submitted {
+  color: var(--ytc-editor-ok);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
 .ytc-drawer .ytc-toast {
   position: absolute;
   right: 12px;

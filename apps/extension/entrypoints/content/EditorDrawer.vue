@@ -18,6 +18,7 @@ import { deleteDraft, loadDraft, saveDraft } from "../../lib/drafts";
 import { editorActions } from "../../lib/editor-actions";
 import { overlayState } from "../../lib/overlay-state";
 import { getCurrentTime, seekTo, togglePlayback } from "../../lib/player";
+import { saveSubmission } from "../../lib/submissions";
 import { importSubtitles, readSubtitleFile } from "../../lib/subtitle-import";
 
 const props = defineProps<{
@@ -44,6 +45,8 @@ const lyricsInput = ref("");
 const cursor = ref(0);
 const history = ref<DraftLine[][]>([]);
 const savedAt = ref<string | null>(null);
+const submittedAt = ref<string | null>(null);
+const submitting = ref(false);
 const loaded = ref(false);
 const message = ref<{ tone: "info" | "success" | "error"; text: string } | null>(null);
 
@@ -304,6 +307,33 @@ async function discard(): Promise<void> {
   notify("Draft discarded.", "success");
 }
 
+async function submit(): Promise<void> {
+  if (!ready.value || submitting.value) return;
+
+  submitting.value = true;
+  try {
+    const { segments } = buildSegments(lines.value);
+    await saveSubmission({
+      videoId: props.videoId,
+      language: language.value,
+      title: title.value.trim(),
+      segments,
+    });
+    submittedAt.value = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    notify(
+      "Saved on this device and showing on the video. Community publishing arrives with the API.",
+      "success",
+    );
+  } catch {
+    notify("Could not save the submission.", "error");
+  } finally {
+    submitting.value = false;
+  }
+}
+
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === "Escape") {
     event.preventDefault();
@@ -373,7 +403,14 @@ function onWindowResize(): void {
   width.value = clampWidth(width.value);
 }
 
-watch([lines, title], scheduleSave, { deep: true });
+watch(
+  [lines, title],
+  () => {
+    submittedAt.value = null;
+    scheduleSave();
+  },
+  { deep: true },
+);
 
 watch(language, async (next, previous) => {
   if (!loaded.value || next === previous) return;
@@ -601,14 +638,20 @@ onBeforeUnmount(() => {
       <button type="button" class="ytc-btn ytc-btn--ghost ytc-btn--danger" @click="discard">
         Discard draft
       </button>
-      <button
-        type="button"
-        class="ytc-btn ytc-btn--primary"
-        :disabled="!ready"
-        title="Submissions arrive with the API (Phase 5)"
-      >
-        Submit
-      </button>
+      <div class="ytc-drawer__footer-actions">
+        <span v-if="submittedAt !== null" class="ytc-submitted">
+          Submitted {{ submittedAt }} · pending
+        </span>
+        <button
+          type="button"
+          class="ytc-btn ytc-btn--primary"
+          :disabled="!ready || submitting || submittedAt !== null"
+          title="Saved on this device until the community API is connected"
+          @click="submit"
+        >
+          {{ submitting ? "Saving…" : "Submit" }}
+        </button>
+      </div>
     </footer>
 
     <div v-if="message !== null" class="ytc-toast" :class="`ytc-toast--${message.tone}`">
