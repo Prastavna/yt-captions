@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { parseSettings } from "@yt-captions/shared";
+import { languageLabel, parseSettings } from "@yt-captions/shared";
 import { captionStyle } from "../../lib/caption-style";
-import { overlayState } from "../../lib/overlay-state";
+import { overlayState, type CaptionChoice } from "../../lib/overlay-state";
 import { settingsStorage } from "../../lib/settings";
 
 const style = computed(() => {
@@ -19,6 +19,24 @@ const style = computed(() => {
 });
 const visible = computed(() => overlayState.settings.enabled && overlayState.text !== "");
 const draggable = computed(() => overlayState.settings.position === "custom");
+const showPicker = computed(
+  () =>
+    overlayState.settings.showPickerOnMultiple &&
+    overlayState.captions.length > 1 &&
+    overlayState.captionInsetRight === 0,
+);
+
+function isChosen(choice: CaptionChoice): boolean {
+  return Object.values(overlayState.settings.preferredCaption).includes(choice.id);
+}
+
+function choose(choice: CaptionChoice): void {
+  overlayState.selectCaption?.(choice);
+}
+
+function togglePicker(): void {
+  overlayState.pickerOpen = !overlayState.pickerOpen;
+}
 
 let dragPointerId: number | null = null;
 
@@ -93,5 +111,35 @@ function onPointerUp(event: PointerEvent): void {
       </p>
     </div>
     <p v-if="overlayState.hint" class="ytc-hint">{{ overlayState.hint }}</p>
+
+    <div v-if="showPicker" class="ytc-picker">
+      <button
+        type="button"
+        class="ytc-picker__toggle"
+        :aria-expanded="overlayState.pickerOpen"
+        title="Choose a caption"
+        @click.stop="togglePicker"
+      >
+        CC ▾
+      </button>
+      <div v-if="overlayState.pickerOpen" class="ytc-picker__panel" role="listbox">
+        <button
+          v-for="choice in overlayState.captions"
+          :key="choice.id"
+          type="button"
+          class="ytc-picker__choice"
+          :class="{ 'is-chosen': isChosen(choice) }"
+          role="option"
+          :aria-selected="isChosen(choice)"
+          @click.stop="choose(choice)"
+        >
+          <span class="ytc-picker__lang">{{ languageLabel(choice.language) }}</span>
+          <span class="ytc-picker__title">{{ choice.title ?? "Untitled caption" }}</span>
+          <span class="ytc-picker__score"
+            >{{ choice.score }} pts · {{ choice.lineCount }} lines</span
+          >
+        </button>
+      </div>
+    </div>
   </div>
 </template>

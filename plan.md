@@ -475,6 +475,7 @@ Estimates are rough dev-days for one experienced dev; each phase ends in a demoa
 
 - [x] Background API client: retries, timeouts, typed errors, 5-min response cache, offline fallback.
 - [x] Wire Browse: list, select preferred caption, vote, report; empty/error states.
+- [x] In-player picker for multiple published captions (uses `showPickerOnMultiple`).
 - [x] Wire Submit: pending state for anonymous, edit and delete own submissions.
 - [x] Submissions tab.
 - [ ] End-to-end journey in both browsers against staging. _(needs a deployed Worker or `wrangler dev` + a loaded extension)_
@@ -644,6 +645,7 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
   - Submit now posts to `/v1/captions`; `CAPTION_EXISTS` becomes an update of the author's existing caption. Published Google submissions say so, anonymous ones show the pending/review state. Transient failures queue a `synced: false` local copy that the background sync retries on startup or via **Sync now**.
   - The overlay resolves: explicit per-video+language preference → the author's own pending/queued caption → the top published caption → any local copy. It re-resolves on navigation, settings changes, submission changes and sign-in.
   - Browse lists published captions with language, line count, duration, author, score, vote state and status; supports up/down voting (click again to retract), report with a reason, use/clear a preferred caption, and edit/delete for the owner.
+  - The overlay itself shows a **CC** picker when `showPickerOnMultiple` is on and two or more published captions exist; choosing one stores the same per-video+language preference without opening the popup.
   - New **Mine** tab lists all of the user's submissions with review state, opens one in the editor (saving it as the draft), deletes remote or device-only rows, and syncs queued submissions.
   - Google sign-in via Worker-mediated PKCE + `browser.identity.launchWebAuthFlow`; optional per plan, anonymous browsing/authoring still works. Added the `identity` permission.
   - `WXT_API_BASE_URL` overrides the placeholder Worker URL (see `apps/extension/.env.example`).

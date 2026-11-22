@@ -81,9 +81,19 @@ export default defineContentScript({
     overlayState.settings = await loadSettings();
     setNativeCaptionsHidden(overlayState.settings.hideNativeCaptions);
 
+    overlayState.selectCaption = (choice) => {
+      const id = overlayState.videoId;
+      if (id === null) return;
+      overlayState.settings.preferredCaption[`${id}:${choice.language}`] = choice.id;
+      overlayState.pickerOpen = false;
+      void settingsStorage.setValue(parseSettings(overlayState.settings));
+      void refreshCaption();
+    };
+
     const unwatchSettings = watchSettings((settings) => {
       overlayState.settings = settings;
       setNativeCaptionsHidden(settings.hideNativeCaptions);
+      if (!settings.showPickerOnMultiple) overlayState.pickerOpen = false;
       void refreshCaption();
     });
     ctx.onInvalidated(unwatchSettings);
@@ -112,6 +122,31 @@ export default defineContentScript({
       const settings = overlayState.settings;
       const local = await activeSubmissionFor(videoId, settings.defaultLanguage);
 
+      let language = settings.defaultLanguage ?? local?.language ?? null;
+      if (language === null) {
+        const languages = await apiRequest<LanguagesResponse>(
+          `/v1/videos/${encodeURIComponent(videoId)}/languages`,
+        );
+        if (languages.ok && languages.data.languages.length > 0) {
+          language = languages.data.languages[0] ?? null;
+        }
+      }
+
+      // Always fetch the list so the in-player picker has choices, even when a
+      // preferred caption is already selected.
+      const query = new URLSearchParams({ videoId, limit: "5" });
+      if (language !== null) query.set("lang", language);
+      const list = await apiRequest<CaptionsResponse>(`/v1/captions?${query.toString()}`);
+      overlayState.captions = list.ok
+        ? list.data.captions.map((caption) => ({
+            id: caption.id,
+            language: caption.language,
+            title: caption.title,
+            score: caption.score,
+            lineCount: caption.lineCount,
+          }))
+        : [];
+
       // Explicit choices come first. A pick in any language beats the
       // auto-detected default, otherwise picking Spanish while the default is
       // English would silently render English.
@@ -133,25 +168,12 @@ export default defineContentScript({
         if (detail.ok) return detail.data.caption.segments;
       }
 
-      let language = settings.defaultLanguage ?? local?.language ?? null;
-      if (language === null) {
-        const languages = await apiRequest<LanguagesResponse>(
-          `/v1/videos/${encodeURIComponent(videoId)}/languages`,
-        );
-        if (languages.ok && languages.data.languages.length > 0) {
-          language = languages.data.languages[0] ?? null;
-        }
-      }
-
       // The author should see what they just submitted, even while it waits
       // in moderation (or for the API when offline).
       if (local !== null && (!local.synced || local.status === "pending")) {
         return local.segments;
       }
 
-      const query = new URLSearchParams({ videoId, limit: "5" });
-      if (language !== null) query.set("lang", language);
-      const list = await apiRequest<CaptionsResponse>(`/v1/captions?${query.toString()}`);
       const best = list.ok ? list.data.captions[0] : undefined;
       if (best !== undefined) {
         const detail = await apiRequest<CaptionResponse>(
@@ -168,9 +190,17 @@ export default defineContentScript({
       const videoId = getVideoId(location.href);
       if (videoId === null) {
         captionSegments = [];
+        overlayState.videoId = null;
+        overlayState.captions = [];
+        overlayState.pickerOpen = false;
         lastText = "";
         overlayState.text = "";
         return;
+      }
+
+      if (overlayState.videoId !== videoId) {
+        overlayState.videoId = videoId;
+        overlayState.pickerOpen = false;
       }
 
       const segments = await resolveCaption();
@@ -423,6 +453,9 @@ export default defineContentScript({
       const videoId = getVideoId(location.href);
       if (videoId === null) {
         captionSegments = [];
+        overlayState.videoId = null;
+        overlayState.captions = [];
+        overlayState.pickerOpen = false;
         overlayState.text = "";
         lastText = "";
         teardownOverlay();

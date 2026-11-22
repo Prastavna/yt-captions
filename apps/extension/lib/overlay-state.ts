@@ -3,6 +3,14 @@ import { defaultSettings, type Settings } from "@yt-captions/shared";
 
 let hintTimer: ReturnType<typeof setTimeout> | undefined;
 
+export interface CaptionChoice {
+  id: string;
+  language: string;
+  title: string | null;
+  score: number;
+  lineCount: number;
+}
+
 /**
  * Reactive bridge between the content script (which loads settings, drives
  * playback timing and owns the editor drawer) and the Vue apps.
@@ -23,6 +31,13 @@ export const overlayState = reactive<{
    * positions add this to their right padding so the active line stays visible.
    */
   captionInsetRight: number;
+  /** Published captions for the current video/language (overlay picker). */
+  captions: CaptionChoice[];
+  /** Current video, used to remember the picker choice. */
+  videoId: string | null;
+  pickerOpen: boolean;
+  /** Set by the content script; applies a picker choice. */
+  selectCaption: ((choice: CaptionChoice) => void) | null;
 }>({
   settings: structuredClone(defaultSettings),
   text: "",
@@ -31,6 +46,10 @@ export const overlayState = reactive<{
   duration: 0,
   playing: false,
   captionInsetRight: 0,
+  captions: [],
+  videoId: null,
+  pickerOpen: false,
+  selectCaption: null,
 });
 
 export function showOverlayHint(text: string): void {
