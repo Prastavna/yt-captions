@@ -553,7 +553,7 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
 4. **Anonymous submissions**: require moderation review (recommended) or publish immediately with post-hoc reports?
 5. **YouTube Music** (`music.youtube.com`) in v1? Recommendation: **no**, but keep the player adapter capable.
 6. **Leaderboard metric**: total upvotes received (recommended) vs net score vs submissions count.
-7. **Admin access**: Cloudflare Access (email OTP) vs a static admin token. Recommendation: **Access**.
+7. **Admin access**: ✅ resolved — static `X-Admin-Token` (`ADMIN_TOKEN` secret) on the routes, with Cloudflare Access as an extra perimeter in production.
 8. **Keep Vite+ at all?** ✅ resolved — kept for format/lint/test and git hooks; its Vite override was dropped so WXT uses real Vite.
 
 ---
@@ -651,7 +651,7 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
 - **2026-11-22 — Phase 6 complete (accounts, moderation, leaderboard).**
   - Google sign-in is Worker-mediated with PKCE, RS256 ID-token verification against Google's JWKS, one-time code exchange and a 7-day HS256 JWT stored in `storage.local`.
   - Anonymous content merges into the Google account; colliding votes/reports are resolved in favour of the existing account, then the anon identity is adopted so the extension keeps its history.
-  - Moderation queue (`pending`/`hidden`/`published`), approve/reject/hide/restore transitions and a `moderation_events` audit trail; admin routes accept `X-Admin-Token` or a Cloudflare Access assertion.
+  - Moderation queue (`pending`/`hidden`/`published`), approve/reject/hide/restore transitions and a `moderation_events` audit trail; admin routes require `X-Admin-Token` and should sit behind Cloudflare Access too.
   - Five reports auto-hide a caption; hiding and deletion recompute author reputation. Reputation is total upvotes on published captions.
   - Leaderboard table is rebuilt by the 10-minute Cron Trigger (and on demand through the admin route); the popup shows the top five with the last snapshot.
   - Author review state is visible in the Mine tab; sign-in state and sign-out live in the popup header card.

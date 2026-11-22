@@ -1,8 +1,10 @@
 /**
- * API origin. Override at build time with `WXT_API_BASE_URL` (see
- * `.env.example`); the committed default is the placeholder Worker.
+ * API origin. Development defaults to the local Worker; production builds use
+ * the placeholder Worker unless `WXT_API_BASE_URL` is set (see `.env.example`).
  */
-const DEFAULT_API_BASE = "https://yt-captions-api.workers.dev";
+const DEFAULT_API_BASE = import.meta.env.DEV
+  ? "http://localhost:8787"
+  : "https://yt-captions-api.workers.dev";
 
 export function apiBaseUrl(): string {
   const configured = import.meta.env.WXT_API_BASE_URL;

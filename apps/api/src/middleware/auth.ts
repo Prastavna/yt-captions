@@ -46,16 +46,14 @@ export const requireGoogle = createMiddleware<AppEnv>(async (c, next) => {
   await next();
 });
 
-/** Admin routes are additionally protected by Cloudflare Access in production. */
+/** Admin routes require the static token; put them behind Cloudflare Access too. */
 export const requireAdmin = createMiddleware<AppEnv>(async (c, next) => {
-  const access = c.req.header("cf-access-jwt-assertion");
   const expected = c.env.ADMIN_TOKEN;
   const provided = c.req.header("x-admin-token");
 
-  const tokenOk = expected !== undefined && provided !== undefined && provided === expected;
-  // Cloudflare Access terminates before the Worker; a present assertion means
-  // the request already passed the Access policy.
-  if (!tokenOk && access === undefined) throw unauthorized("Admin access required.");
+  if (expected === undefined || provided === undefined || provided !== expected) {
+    throw unauthorized("Admin access required.");
+  }
   await next();
 });
 
