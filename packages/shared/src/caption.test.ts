@@ -56,15 +56,21 @@ describe("captionInputSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  test("rejects captions that are mostly repeated lines", () => {
-    const segments = Array.from({ length: 10 }, (_, index) =>
-      segment(index * 1_000, index * 1_000 + 800, "la la la"),
+  test("accepts a caption whose chorus repeats", () => {
+    const chorus = [
+      "Never gonna give you up",
+      "Never gonna let you down",
+      "Never gonna run around and desert you",
+      "Never gonna make you cry",
+      "Never gonna say goodbye",
+      "Never gonna tell a lie and hurt you",
+    ];
+    const segments = [...chorus, ...chorus, ...chorus].map((text, index) =>
+      segment(index * 1_000, index * 1_000 + 900, text),
     );
-    const result = captionInputSchema.safeParse({
-      ...validCaption,
-      segments,
-    });
-    expect(result.success).toBe(false);
+
+    const result = captionInputSchema.safeParse({ ...validCaption, segments });
+    expect(result.success).toBe(true);
   });
 
   test("rejects oversized payloads", () => {

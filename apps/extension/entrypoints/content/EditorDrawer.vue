@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { isSubtitleFile, LANGUAGES, LIMITS } from "@yt-captions/shared";
+import { isSubtitleFile, LANGUAGES, LIMITS, looksLikeFiller } from "@yt-captions/shared";
 import { storage } from "wxt/utils/storage";
 import {
+  buildSegments,
   closeLine,
   draftProblems,
   formatTime,
@@ -81,6 +82,10 @@ const clockLabel = computed(() => {
   return `${formatTime(overlayState.time * 1000)} / ${duration}`;
 });
 const allProblems = computed(() => problems.value.slice(0, 6));
+const fillerWarning = computed(() => {
+  if (lines.value.length < 20) return false;
+  return looksLikeFiller(buildSegments(lines.value).segments);
+});
 
 function clampWidth(value: number): number {
   const max = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, window.innerWidth - 48));
@@ -585,6 +590,10 @@ onBeforeUnmount(() => {
         <ul v-if="lines.length > 0 && allProblems.length > 0" class="ytc-problems">
           <li v-for="problem in allProblems" :key="problem">{{ problem }}</li>
         </ul>
+        <p v-if="fillerWarning" class="ytc-note">
+          Most of this caption is a few repeated lines. You can still submit; moderators may review
+          it.
+        </p>
       </section>
     </div>
 

@@ -417,6 +417,15 @@
   content: "• ";
 }
 
+.ytc-drawer .ytc-note {
+  margin: 2px 0 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 209, 102, 0.08);
+  color: #ffd166;
+  font-size: 11px;
+}
+
 .ytc-drawer .ytc-hidden {
   display: none;
 }

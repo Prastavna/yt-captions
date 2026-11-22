@@ -9,10 +9,6 @@ export const LIMITS = {
   maxLineChars: 500,
   minSegmentMs: 300,
   maxDurationMs: 3 * 60 * 60 * 1_000,
-  /** Share of duplicate lines above which a caption is treated as spam. */
-  maxDuplicateLineRatio: 0.4,
-  /** Duplicate detection only kicks in for captions with at least this many lines. */
-  duplicateCheckMinLines: 5,
   maxTitleChars: 120,
   maxLanguageChars: 35,
 } as const;
@@ -73,7 +69,6 @@ export function normalizeLine(text: string): string {
  */
 export function findSegmentProblems(segments: CaptionSegment[]): SegmentProblem[] {
   const problems: SegmentProblem[] = [];
-  const lineCounts = new Map<string, number>();
   let previousStart = -1;
 
   segments.forEach((segment, index) => {
@@ -101,22 +96,7 @@ export function findSegmentProblems(segments: CaptionSegment[]): SegmentProblem[
       });
     }
     previousStart = segment.start;
-
-    const key = normalizeLine(segment.text);
-    lineCounts.set(key, (lineCounts.get(key) ?? 0) + 1);
   });
-
-  if (segments.length >= LIMITS.duplicateCheckMinLines) {
-    const duplicateLines = [...lineCounts.values()]
-      .filter((count) => count > 1)
-      .reduce((sum, count) => sum + count, 0);
-    if (duplicateLines / segments.length > LIMITS.maxDuplicateLineRatio) {
-      problems.push({
-        path: ["segments"],
-        message: "too many repeated lines",
-      });
-    }
-  }
 
   const first = segments[0];
   const last = segments[segments.length - 1];

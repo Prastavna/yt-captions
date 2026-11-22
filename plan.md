@@ -280,9 +280,12 @@ Validation (in `packages/shared`, used by client **and** server):
 - 1–2,000 lines; total payload ≤ 256 KB; video*id matches `^[A-Za-z0-9*-]{11}$`.
 - `start < end`, `end - start ≥ 300 ms`, first `start ≥ 0`, duration ≤ 3 h.
 - Lines must not overlap; strictly non-decreasing starts.
-- No zero-length/whitespace text; per-line ≤ 500 chars; max 40% duplicate line ratio.
+- No zero-length/whitespace text; per-line ≤ 500 chars.
 - Language is a valid BCP-47 tag from an allowlist (start with ~25 common languages).
-- Reject identical `segments_hash` for the same video+language.
+- Reject identical `segments_hash` for the same video+language (exact duplicate submission).
+- Repetition is **not** a validation error: choruses repeat by nature. Extreme filler
+  (20+ lines built from ≤ 3 distinct lines) is a moderation signal only
+  (`looksLikeFiller` in `packages/shared/src/moderation.ts`).
 
 ### Identity
 
@@ -385,7 +388,7 @@ type Settings = {
    - **Import SRT / WebVTT** → cues become pre-timed lines; no tapping needed.
 3. Language + optional title; drafts autosave to `storage.local` per `videoId:language` and resume on return.
 4. Edit any line's start/end by hand (`mm:ss.cc`), click a line to seek, undo with `Ctrl/Cmd+Z`, discard the draft.
-5. Validation is the shared schema (`packages/shared`): overlaps, minimum duration, line limits, duplicate spam; issues are listed before submitting.
+5. Validation is the shared schema (`packages/shared`): overlaps, minimum duration, line limits; issues are listed before submitting. Repeated lines are not an error (songs have choruses).
 6. The drawer drives the **real** player (`lib/player.ts`): play/pause, seek, per-frame clock. While it is open the overlay adds the covered width to its right padding so centered captions stay visible.
 7. Keyboard: `S` stamp, `Space` play/pause, `Esc` close, `Alt+Shift+E` toggle (`Alt+E` is Chrome's menu on Linux/Windows). Key events inside the drawer are isolated from YouTube's shortcuts by the shadow root.
 8. Submit → `pending` for anonymous users (with a clear "under review" state).
@@ -617,4 +620,5 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
   - SRT + WebVTT parser in `packages/shared` (`subtitles.ts`) with per-cue issue reporting; import pipeline in `lib/subtitle-import.ts` repairs overlaps, drops sub-300 ms cues, truncates long cues and reports every adjustment. 22 new tests.
   - Shadow-root key isolation (`isolateEvents: true`): typing in the drawer cannot trigger YouTube shortcuts. Harness check: 0 page-level keydowns from two synthetic keys typed in the drawer, while page-level `S` still stamps.
   - Popup **Open editor** now messages the active tab and shows a reload hint if the content script is not there.
-  - Verified in the built-bundle harness: 420×760 drawer, saved draft with 5 lines, `S` stamp persisted, SRT import produced 3 ready lines ("Imported 3 of 3 cues from SRT"), Esc closed the drawer and re-centered the caption, overlay padding-right `calc(4% + 240px)` at a 240 px overlap. 76 tests green; both builds green.
+  - Fixed a validation false positive: the old ">40% duplicate lines" rule blocked ordinary songs (a 6-line chorus sung 4 times is 60% repeats). Repetition is no longer a validation error; `looksLikeFiller` (20+ lines from ≤3 distinct lines) is a conservative moderation signal instead, and the drawer only shows a non-blocking note.
+  - Verified in the built-bundle harness: 420×760 drawer, saved draft with 5 lines, `S` stamp persisted, SRT import produced 3 ready lines ("Imported 3 of 3 cues from SRT"), Esc closed the drawer and re-centered the caption, overlay padding-right `calc(4% + 240px)` at a 240 px overlap. 83 tests green; both builds green.
