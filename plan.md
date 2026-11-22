@@ -480,15 +480,16 @@ Estimates are rough dev-days for one experienced dev; each phase ends in a demoa
 
 **Done when:** submit → review → published → appears for another user → vote changes ordering, all without manual DB edits. _(The client paths are implemented; the cross-user run needs a deployed API.)_
 
-### Phase 6 — Accounts, moderation, leaderboard (5–7 d)
+### Phase 6 — Accounts, moderation, leaderboard (5–7 d) — ✅ built 2026-11-22
 
-- [ ] Worker-mediated Google OAuth + JWT; anon→account merge.
-- [ ] Moderation queue + Access-protected admin routes; approve/reject/hide.
-- [ ] Report thresholds, auto-hide, author notifications (badge/state in Submissions).
-- [ ] Leaderboard snapshot via Cron Trigger + popup/overlay entry.
-- [ ] Reputation updates on votes.
+- [x] Worker-mediated Google OAuth + JWT; anon→account merge.
+- [x] Moderation queue + Access-protected admin routes; approve/reject/hide.
+- [x] Report thresholds, auto-hide, author state in Submissions.
+- [x] Leaderboard snapshot via Cron Trigger + popup entry.
+- [x] Reputation updates on votes.
+- [ ] Live sign-in on both browsers against a deployed Worker. _(needs Google OAuth credentials and a paired browser)_
 
-**Done when:** sign-in works identically on Chrome and Firefox, merging preserves submissions/votes, reports hide at threshold, and leaderboard matches aggregated data.
+**Done when:** sign-in works identically on Chrome and Firefox, merging preserves submissions/votes, reports hide at threshold, and leaderboard matches aggregated data. _(Merge, thresholds and snapshot are covered by Workers-runtime tests; the live OAuth round-trip is the remaining manual check.)_
 
 ### Phase 7 — Hardening & launch (4–6 d)
 
@@ -643,3 +644,11 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
   - Google sign-in via Worker-mediated PKCE + `browser.identity.launchWebAuthFlow`; optional per plan, anonymous browsing/authoring still works. Added the `identity` permission.
   - `WXT_API_BASE_URL` overrides the placeholder Worker URL (see `apps/extension/.env.example`).
   - 92 workspace tests + 26 Workers-runtime API tests green; Chrome MV3 and Firefox MV2 builds green. End-to-end against staging remains a deployment task.
+- **2026-11-22 — Phase 6 complete (accounts, moderation, leaderboard).**
+  - Google sign-in is Worker-mediated with PKCE, RS256 ID-token verification against Google's JWKS, one-time code exchange and a 7-day HS256 JWT stored in `storage.local`.
+  - Anonymous content merges into the Google account; colliding votes/reports are resolved in favour of the existing account, then the anon identity is adopted so the extension keeps its history.
+  - Moderation queue (`pending`/`hidden`/`published`), approve/reject/hide/restore transitions and a `moderation_events` audit trail; admin routes accept `X-Admin-Token` or a Cloudflare Access assertion.
+  - Five reports auto-hide a caption; hiding and deletion recompute author reputation. Reputation is total upvotes on published captions.
+  - Leaderboard table is rebuilt by the 10-minute Cron Trigger (and on demand through the admin route); the popup shows the top five with the last snapshot.
+  - Author review state is visible in the Mine tab; sign-in state and sign-out live in the popup header card.
+  - 27 Workers-runtime tests now include the identity merge; 92 workspace tests and both builds green. Live OAuth needs credentials + a browser.

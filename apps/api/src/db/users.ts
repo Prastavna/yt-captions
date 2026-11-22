@@ -111,11 +111,24 @@ export async function mergeAnonIntoGoogle(
     return adopted ?? googleUser;
   }
 
-  // Move content from the anonymous user to the Google user. Captions have a
-  // UNIQUE(user_id, video_id, language) constraint, so skip collisions and
-  // leave those captions with the anon row (which is deleted below only when
-  // it has no content). In practice a fresh sign-in has no collisions.
+  // Move content from the anonymous user to the Google user. Votes/reports
+  // that collide with the Google account are dropped first (the account's
+  // existing state wins). Captions have UNIQUE(user_id, video_id, language), so
+  // a colliding caption stays on the anon row; the anon user is only deleted
+  // when nothing is left to lose.
   await db.batch([
+    db
+      .prepare(
+        `DELETE FROM votes
+         WHERE user_id = ? AND caption_id IN (SELECT caption_id FROM votes WHERE user_id = ?)`,
+      )
+      .bind(anon.id, googleUser.id),
+    db
+      .prepare(
+        `DELETE FROM reports
+         WHERE user_id = ? AND caption_id IN (SELECT caption_id FROM reports WHERE user_id = ?)`,
+      )
+      .bind(anon.id, googleUser.id),
     db
       .prepare(`UPDATE OR IGNORE captions SET user_id = ? WHERE user_id = ?`)
       .bind(googleUser.id, anon.id),
