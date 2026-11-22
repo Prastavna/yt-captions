@@ -12,6 +12,7 @@ import { useAuth } from "../../../composables/useAuth";
 import { useCurrentVideo } from "../../../composables/useCurrentVideo";
 import { apiRequest } from "../../../lib/api-client";
 import { saveDraft } from "../../../lib/drafts";
+import { t } from "../../../lib/i18n";
 import { openEditorInActiveTab } from "../../../lib/open-editor";
 import { deleteSubmission, listAllSubmissions } from "../../../lib/submissions";
 import type { LocalSubmission } from "../../../lib/submission-model";
@@ -167,8 +168,8 @@ watch([session, videoId], () => {
 <template>
   <section class="space-y-4 p-4">
     <header class="space-y-1">
-      <h1 class="text-highlighted text-lg font-semibold">Your submissions</h1>
-      <p class="text-muted text-sm">Track review state, edit drafts, or remove a caption.</p>
+      <h1 class="text-highlighted text-lg font-semibold">{{ t("mine.title") }}</h1>
+      <p class="text-muted text-sm">{{ t("mine.subtitle") }}</p>
     </header>
 
     <AuthCard />
@@ -177,14 +178,16 @@ watch([session, videoId], () => {
 
     <USelect v-model="filter" :items="filterItems" size="sm" class="w-full" />
 
-    <div v-if="loading" class="text-muted py-6 text-center text-sm">Loading submissions…</div>
+    <div v-if="loading" class="text-muted py-6 text-center text-sm">
+      {{ t("mine.loading") }}
+    </div>
 
     <div
       v-else-if="captions.length === 0 && localOnly.length === 0"
       class="border-default rounded-lg border border-dashed p-5 text-center"
     >
-      <p class="text-muted text-sm">You have not submitted a caption yet.</p>
-      <p class="text-muted mt-1 text-xs">Use the Submit tab to open the editor.</p>
+      <p class="text-muted text-sm">{{ t("mine.empty") }}</p>
+      <p class="text-muted mt-1 text-xs">{{ t("mine.emptyHint") }}</p>
     </div>
 
     <template v-else>

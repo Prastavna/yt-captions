@@ -17,6 +17,7 @@ import { useSettings } from "../../../composables/useSettings";
 import { apiRequest } from "../../../lib/api-client";
 import { deleteDraft, loadDraft, saveDraft } from "../../../lib/drafts";
 import type { DraftLine } from "../../../lib/editor-model";
+import { t } from "../../../lib/i18n";
 import { openEditorInActiveTab } from "../../../lib/open-editor";
 import { deleteSubmission, listAllSubmissions } from "../../../lib/submissions";
 import type { LocalSubmission } from "../../../lib/submission-model";
@@ -266,8 +267,8 @@ watch([videoId, language, session], () => {
 <template>
   <section class="space-y-4 p-4">
     <header class="space-y-1">
-      <h1 class="text-highlighted text-lg font-semibold">Browse captions</h1>
-      <p class="text-muted text-sm">Pick a community submission, vote, or report a bad one.</p>
+      <h1 class="text-highlighted text-lg font-semibold">{{ t("browse.title") }}</h1>
+      <p class="text-muted text-sm">{{ t("browse.subtitle") }}</p>
     </header>
 
     <AuthCard />
@@ -279,14 +280,16 @@ watch([videoId, language, session], () => {
       <p v-if="notice !== null" class="text-success text-xs">{{ notice }}</p>
       <p v-if="error !== null" class="text-error text-xs">{{ error }}</p>
 
-      <div v-if="listLoading" class="text-muted py-6 text-center text-sm">Loading captions…</div>
+      <div v-if="listLoading" class="text-muted py-6 text-center text-sm">
+        {{ t("browse.loading") }}
+      </div>
 
       <div
         v-else-if="!hasCaptions"
         class="border-default rounded-lg border border-dashed p-5 text-center"
       >
-        <p class="text-muted text-sm">No published captions for this video yet.</p>
-        <p class="text-muted mt-1 text-xs">Open the editor and add the first one.</p>
+        <p class="text-muted text-sm">{{ t("browse.empty") }}</p>
+        <p class="text-muted mt-1 text-xs">{{ t("browse.emptyHint") }}</p>
       </div>
 
       <ul v-else class="space-y-2">

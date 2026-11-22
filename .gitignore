@@ -40,3 +40,6 @@ components.d.ts
 *.njsproj
 *.sln
 *.sw?
+
+# Release artifacts
+release

@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+          run_install: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Format, lint and typecheck
+        run: pnpm check
+
+      - name: Shared + extension tests
+        run: pnpm test
+
+      - name: API tests (Workers runtime + local D1)
+        run: pnpm test:api
+
+      - name: Apply D1 migrations locally
+        run: pnpm -F @yt-captions/api exec wrangler d1 migrations apply yt-captions --local
+        env:
+          CI: "1"
+
+      - name: Worker bundle dry-run
+        run: pnpm -F @yt-captions/api exec wrangler deploy --dry-run --outdir /tmp/ytc-api-dry
+
+      - name: Build both browsers
+        run: pnpm build
+
+      - name: Package store archives
+        run: |
+          pnpm -F @yt-captions/extension zip
+          pnpm -F @yt-captions/extension zip:firefox
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-builds
+          path: |
+            apps/extension/.output/chrome-mv3
+            apps/extension/.output/firefox-mv2
+            apps/extension/.output/*.zip
+          if-no-files-found: error

@@ -63,3 +63,9 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .ytc-overlay {
+    transition: none;
+  }
+}

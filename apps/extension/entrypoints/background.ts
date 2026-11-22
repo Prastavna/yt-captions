@@ -7,6 +7,7 @@ import {
 } from "../lib/api-messages";
 import { handleApiMessage } from "../lib/api-client";
 import { clearAuthSession } from "../lib/identity";
+import { logError } from "../lib/error-log";
 import { signInWithGoogle } from "../lib/google-auth";
 import { syncPendingSubmissions } from "../lib/sync";
 
@@ -18,10 +19,9 @@ export default defineBackground(() => {
       try {
         return { ok: true, session: await signInWithGoogle() };
       } catch (error) {
-        return {
-          ok: false,
-          error: error instanceof Error ? error.message : "Sign-in failed.",
-        };
+        const message = error instanceof Error ? error.message : "Sign-in failed.";
+        await logError("SIGN_IN_FAILED", message);
+        return { ok: false, error: message };
       }
     }
 

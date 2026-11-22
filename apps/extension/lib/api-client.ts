@@ -3,6 +3,7 @@ import type { ApiResult } from "@yt-captions/shared";
 import { apiUrl } from "./api-config";
 import { requestApi } from "./api-core";
 import { clearAuthSession, getAnonId, getAuthSession } from "./identity";
+import { logError } from "./error-log";
 import type { ApiMethod, ApiRequestMessage } from "./api-messages";
 
 /** Runs inside the background worker: attaches identity and calls the API. */
@@ -29,6 +30,9 @@ export async function handleApiMessage(message: ApiRequestMessage): Promise<ApiR
     (result.error.code === "INVALID_TOKEN" || result.error.code === "TOKEN_EXPIRED")
   ) {
     await clearAuthSession();
+  }
+  if (!result.ok && result.error.code !== "NOT_FOUND") {
+    await logError(result.error.code, result.error.error, message.path);
   }
 
   return result;

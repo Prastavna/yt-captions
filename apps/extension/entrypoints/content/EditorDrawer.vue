@@ -499,7 +499,9 @@ onBeforeUnmount(() => {
     class="ytc-drawer"
     :style="{ width: `${width}px` }"
     tabindex="-1"
+    role="dialog"
     aria-label="Caption editor"
+    aria-modal="false"
   >
     <div
       class="ytc-drawer__resize"
@@ -698,7 +700,12 @@ onBeforeUnmount(() => {
       </div>
     </footer>
 
-    <div v-if="message !== null" class="ytc-toast" :class="`ytc-toast--${message.tone}`">
+    <div
+      v-if="message !== null"
+      class="ytc-toast"
+      :class="`ytc-toast--${message.tone}`"
+      role="status"
+    >
       {{ message.text }}
     </div>
   </aside>

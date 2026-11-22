@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onMounted, ref } from "vue";
 import {
   CAPTION_POSITIONS,
   LANGUAGES,
@@ -11,8 +11,22 @@ import CaptionPreview from "../../../components/CaptionPreview.vue";
 import ColorField from "../../../components/ColorField.vue";
 import NumberSlider from "../../../components/NumberSlider.vue";
 import { useSettings } from "../../../composables/useSettings";
+import { apiUrl } from "../../../lib/api-config";
+import { clearErrors, readErrors, type ErrorEntry } from "../../../lib/error-log";
+import { t } from "../../../lib/i18n";
 
 const { settings, usePreset, reset } = useSettings();
+
+const diagnostics = ref<ErrorEntry[]>([]);
+
+onMounted(async () => {
+  diagnostics.value = await readErrors();
+});
+
+async function clearDiagnostics(): Promise<void> {
+  await clearErrors();
+  diagnostics.value = [];
+}
 
 const languageItems = [
   { label: "Auto (video)", value: "auto" },
@@ -66,10 +80,8 @@ function onPreset(preset: SettingsPreset): void {
 <template>
   <section class="space-y-5 p-4">
     <header class="space-y-1">
-      <h1 class="text-highlighted text-lg font-semibold">Settings</h1>
-      <p class="text-muted text-sm">
-        Changes apply to the overlay immediately and sync across devices.
-      </p>
+      <h1 class="text-highlighted text-lg font-semibold">{{ t("settings.title") }}</h1>
+      <p class="text-muted text-sm">{{ t("settings.subtitle") }}</p>
     </header>
 
     <CaptionPreview :settings="settings" />
@@ -204,5 +216,42 @@ function onPreset(preset: SettingsPreset): void {
         <USwitch v-model="settings.showPickerOnMultiple" size="sm" />
       </div>
     </div>
+
+    <div class="space-y-2">
+      <p class="text-muted text-xs font-medium uppercase">Diagnostics</p>
+      <div class="border-default space-y-2 rounded-lg border p-3">
+        <p v-if="diagnostics.length === 0" class="text-muted text-xs">No recent errors.</p>
+        <ul v-else class="space-y-1">
+          <li v-for="entry in diagnostics.slice(0, 5)" :key="entry.at" class="text-xs">
+            <span class="text-error font-mono">{{ entry.code }}</span>
+            <span class="text-muted"> · {{ new Date(entry.at).toLocaleString() }}</span>
+            <p class="text-default truncate">{{ entry.message }}</p>
+          </li>
+        </ul>
+        <p class="text-muted text-[10px]">
+          Stored only on this device, never uploaded. Last {{ diagnostics.length }} entries.
+        </p>
+        <UButton
+          v-if="diagnostics.length > 0"
+          size="xs"
+          color="neutral"
+          variant="outline"
+          @click="clearDiagnostics"
+        >
+          Clear log
+        </UButton>
+      </div>
+    </div>
+
+    <footer class="border-default text-muted flex flex-wrap gap-x-3 gap-y-1 border-t pt-3 text-xs">
+      <a class="hover:text-highlighted underline" :href="apiUrl('/privacy')" target="_blank">
+        Privacy
+      </a>
+      <a class="hover:text-highlighted underline" :href="apiUrl('/terms')" target="_blank">Terms</a>
+      <a class="hover:text-highlighted underline" :href="apiUrl('/dmca')" target="_blank">
+        Copyright / takedown
+      </a>
+      <span class="w-full text-[10px]">YT Captions · not affiliated with YouTube</span>
+    </footer>
   </section>
 </template>

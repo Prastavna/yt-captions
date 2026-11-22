@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useAuth } from "../composables/useAuth";
+import { t } from "../lib/i18n";
 
 const { session, loading, busy, error, signIn, signOut } = useAuth();
 </script>
@@ -9,13 +10,13 @@ const { session, loading, busy, error, signIn, signOut } = useAuth();
     <div class="min-w-0">
       <template v-if="session !== null">
         <p class="text-highlighted truncate text-sm font-medium">
-          {{ session.user.username ?? "Google account" }}
+          {{ session.user.username ?? t("auth.signedIn") }}
         </p>
-        <p class="text-muted text-xs">Signed in · captions publish without review</p>
+        <p class="text-muted text-xs">{{ t("auth.signedInHint") }}</p>
       </template>
       <template v-else>
-        <p class="text-highlighted text-sm font-medium">Browsing anonymously</p>
-        <p class="text-muted text-xs">Sign in to publish without review and keep credit.</p>
+        <p class="text-highlighted text-sm font-medium">{{ t("auth.anonymous") }}</p>
+        <p class="text-muted text-xs">{{ t("auth.anonymousHint") }}</p>
       </template>
     </div>
 
@@ -27,9 +28,11 @@ const { session, loading, busy, error, signIn, signOut } = useAuth();
       :loading="busy"
       @click="signOut"
     >
-      Sign out
+      {{ t("auth.signOut") }}
     </UButton>
-    <UButton v-else size="xs" :loading="busy || loading" @click="signIn"> Sign in </UButton>
+    <UButton v-else size="xs" :loading="busy || loading" @click="signIn">
+      {{ t("auth.signIn") }}
+    </UButton>
   </div>
   <p v-if="error !== null" class="text-error mt-1 text-xs">{{ error }}</p>
 </template>

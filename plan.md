@@ -1,6 +1,6 @@
 # YT Captions — Implementation Plan
 
-_Last updated: 2026-11-22 · Status: Phases 0–6 built (extension, API + D1, accounts/moderation/leaderboard); launch hardening in progress_
+_Last updated: 2026-11-22 · Status: Phases 0–7 built; launch steps that need a deployed Worker, credentials, screenshots or store review remain_
 
 A community-driven captions/lyrics extension for YouTube, for Chrome and Firefox.
 
@@ -491,16 +491,18 @@ Estimates are rough dev-days for one experienced dev; each phase ends in a demoa
 
 **Done when:** sign-in works identically on Chrome and Firefox, merging preserves submissions/votes, reports hide at threshold, and leaderboard matches aggregated data. _(Merge, thresholds and snapshot are covered by Workers-runtime tests; the live OAuth round-trip is the remaining manual check.)_
 
-### Phase 7 — Hardening & launch (4–6 d)
+### Phase 7 — Hardening & launch (4–6 d) — ◐ built 2026-11-22 (manual store steps remain)
 
-- [ ] Accessibility pass (contrast, reduced motion, keyboard).
-- [ ] UI strings extracted for i18n (en first); caption language metadata.
-- [ ] Error reporting + minimal privacy-respecting analytics; performance budgets.
-- [ ] Privacy policy, ToS, DMCA/takedown page + contact.
-- [ ] Store assets: icons, screenshots (both themes), descriptions.
-- [ ] Release pipeline: versioning, signed ZIPs, CI artifacts, store submission.
+- [x] Accessibility pass: live-region caption, dialog semantics, focus-visible rings, reduced-motion overrides, labelled controls.
+- [x] UI strings extracted for i18n (English catalog + `t()`); shadow-root editor/overlay strings still inline.
+- [x] Privacy-respecting diagnostics: bounded local error log shown in Settings, never uploaded.
+- [x] Privacy policy, ToS, DMCA/takedown pages (Worker routes + `docs/`).
+- [x] Icons (16/32/48/96/128) and store listing copy + permission justifications.
+- [x] Release pipeline: CI (check/test/API/migrations/dry-run/build/ZIP), tag-driven GitHub release, `scripts/release.sh` with SHA-256.
+- [ ] Store screenshots (both themes) and listing submission. _(manual: needs a paired browser and store accounts)_
+- [ ] Optional hosted analytics endpoint + performance budget monitoring on staging.
 
-**Done when:** Chrome Web Store and AMO listings are approved and the release artifact is reproducible from CI.
+**Done when:** Chrome Web Store and AMO listings are approved and the release artifact is reproducible from CI. _(CI produces the artifact; approval is external.)_
 
 **Total: ~30–45 dev-days (~6–9 weeks full-time).**
 
@@ -652,3 +654,11 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
   - Leaderboard table is rebuilt by the 10-minute Cron Trigger (and on demand through the admin route); the popup shows the top five with the last snapshot.
   - Author review state is visible in the Mine tab; sign-in state and sign-out live in the popup header card.
   - 27 Workers-runtime tests now include the identity merge; 92 workspace tests and both builds green. Live OAuth needs credentials + a browser.
+- **2026-11-22 — Phase 7 hardening (launch steps remaining).**
+  - Accessibility: the caption is an `aria-live` status region, the drawer is a labelled dialog, controls have visible focus rings, and `prefers-reduced-motion` disables overlay/drawer transitions.
+  - i18n foundation: `lib/i18n.ts` with an English catalog and `t()` for popup navigation, auth, page headers and empty states. Shadow-root editor/overlay strings remain inline for the first translation pass.
+  - Local-only diagnostics: bounded 25-entry error log (`lib/error-log.ts`), surfaced in Settings with a clear action; it is never uploaded.
+  - Legal pages served by the Worker at `/privacy`, `/terms`, `/dmca` and mirrored in `docs/`; links appear in Settings.
+  - Store assets: generated 16/32/48/96/128 icons, listing copy and permission justifications in `store/listing.md`.
+  - Release pipeline: GitHub Actions CI (format/lint/typecheck, both test suites, local D1 migrations, Worker dry-run, both builds, store ZIPs) and a tag-driven release workflow; `scripts/release.sh` writes ZIPs plus `SHA256SUMS`.
+  - Still manual: real store screenshots/submission, a hosted analytics/error endpoint if wanted, and staging performance measurement.

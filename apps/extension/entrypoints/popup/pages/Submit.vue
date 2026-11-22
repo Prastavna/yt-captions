@@ -4,6 +4,7 @@ import { browser } from "wxt/browser";
 import AuthCard from "../../../components/AuthCard.vue";
 import CurrentVideoCard from "../../../components/CurrentVideoCard.vue";
 import { useCurrentVideo } from "../../../composables/useCurrentVideo";
+import { t } from "../../../lib/i18n";
 
 const { videoId, loading } = useCurrentVideo();
 const error = ref<string | null>(null);
@@ -30,8 +31,8 @@ async function openEditor(): Promise<void> {
 <template>
   <section class="space-y-4 p-4">
     <header class="space-y-1">
-      <h1 class="text-highlighted text-lg font-semibold">Submit captions</h1>
-      <p class="text-muted text-sm">Author timed lyrics without leaving the video.</p>
+      <h1 class="text-highlighted text-lg font-semibold">{{ t("submit.title") }}</h1>
+      <p class="text-muted text-sm">{{ t("submit.subtitle") }}</p>
     </header>
 
     <AuthCard />
@@ -41,11 +42,11 @@ async function openEditor(): Promise<void> {
       <p class="text-muted text-sm">
         Paste the lyrics and tap along, or import an SRT/VTT file. Drafts save automatically.
       </p>
-      <UButton size="sm" :disabled="videoId === null" @click="openEditor"> Open editor </UButton>
-      <p class="text-muted text-xs">Opens a sidebar on the video · Alt+Shift+E toggles it</p>
-      <p class="text-muted text-xs">
-        Anonymous submissions enter review; signed-in authors publish immediately.
-      </p>
+      <UButton size="sm" :disabled="videoId === null" @click="openEditor">
+        {{ t("submit.openEditor") }}
+      </UButton>
+      <p class="text-muted text-xs">{{ t("submit.hotkey") }}</p>
+      <p class="text-muted text-xs">{{ t("submit.reviewHint") }}</p>
       <p v-if="error !== null" class="text-error text-xs">{{ error }}</p>
     </div>
   </section>

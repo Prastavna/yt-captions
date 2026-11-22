@@ -88,7 +88,9 @@ function onPointerUp(event: PointerEvent): void {
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
     >
-      <p class="ytc-line">{{ overlayState.text }}</p>
+      <p class="ytc-line" role="status" aria-live="polite" aria-atomic="true">
+        {{ overlayState.text }}
+      </p>
     </div>
     <p v-if="overlayState.hint" class="ytc-hint">{{ overlayState.hint }}</p>
   </div>

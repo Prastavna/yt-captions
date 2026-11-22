@@ -477,3 +477,16 @@
   border-color: rgba(255, 123, 114, 0.55);
   color: #ffb4ab;
 }
+
+.ytc-drawer :is(button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--ytc-editor-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ytc-drawer,
+  .ytc-drawer * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

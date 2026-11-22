@@ -92,8 +92,8 @@ and the phase breakdown.
 
 ```
 apps/extension   WXT extension (popup, content script, overlay, editor drawer)
-apps/api         Cloudflare Worker + D1 (Phase 4, see apps/api/AGENTS.md)
-packages/shared  Caption schemas, validation, subtitle parsing, types
+apps/api         Cloudflare Worker + D1 (Hono router, migrations, Workers tests)
+packages/shared  Caption schemas, validation, subtitle parsing, types, API contract
 ```
 
 The popup is a Vue 3 + Nuxt UI application. The overlay and the editor drawer are
@@ -110,7 +110,8 @@ Use `pnpm` and `vp` — never npm/yarn, never install Vitest/Oxlint/Oxfmt direct
 - `pnpm build` — production builds for both browsers
 - `pnpm check` / `pnpm check:fix` — format, lint, type checks
 - `pnpm test` — Vitest via Vite+
-- `pnpm typecheck` — vue-tsc for the extension
+- `pnpm test:api` — Workers-runtime API tests (local D1)
+- `pnpm typecheck` — vue-tsc for the extension, tsc for shared + API
 
 # Design
 
