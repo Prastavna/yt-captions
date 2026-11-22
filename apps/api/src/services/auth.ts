@@ -60,7 +60,12 @@ async function verifyGoogleIdToken(idToken: string, clientId: string): Promise<G
   if (parts.length !== 3) throw unauthorized("Malformed Google identity token.");
   const [headerPart, payloadPart, signaturePart] = parts as [string, string, string];
 
-  const header = decodeJsonPart<{ alg?: string; kid?: string }>(headerPart);
+  let header: { alg?: string; kid?: string };
+  try {
+    header = decodeJsonPart<{ alg?: string; kid?: string }>(headerPart);
+  } catch {
+    throw unauthorized("Malformed Google identity token.");
+  }
   if (header.alg !== "RS256" || header.kid === undefined) {
     throw unauthorized("Unsupported Google identity token.");
   }
@@ -86,7 +91,13 @@ async function verifyGoogleIdToken(idToken: string, clientId: string): Promise<G
   );
   if (!valid) throw unauthorized("Invalid Google identity token.");
 
-  const payload = decodeJsonPart<GoogleIdToken>(payloadPart);
+  const payload = (() => {
+    try {
+      return decodeJsonPart<GoogleIdToken>(payloadPart);
+    } catch {
+      throw unauthorized("Malformed Google identity token.");
+    }
+  })();
   const nowSeconds = Math.floor(Date.now() / 1_000);
   if (payload.aud !== clientId) throw unauthorized("Google token audience mismatch.");
   if (!["accounts.google.com", "https://accounts.google.com"].includes(payload.iss)) {

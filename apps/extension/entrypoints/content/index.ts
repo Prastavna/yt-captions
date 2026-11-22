@@ -200,6 +200,7 @@ export default defineContentScript({
 
       if (overlayState.videoId !== videoId) {
         overlayState.videoId = videoId;
+        overlayState.captions = [];
         overlayState.pickerOpen = false;
       }
 
