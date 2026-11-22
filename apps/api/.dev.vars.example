@@ -1,0 +1,9 @@
+# Copy to apps/api/.dev.vars for local `wrangler dev`.
+# Use 32+ random bytes: `openssl rand -base64 32`.
+JWT_SECRET=replace-with-a-long-random-secret
+ADMIN_TOKEN=replace-with-an-admin-token
+
+# Optional Google OAuth. Authorised redirect URI:
+#   http://localhost:8787/v1/auth/google/callback
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

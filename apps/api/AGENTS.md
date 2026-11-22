@@ -41,6 +41,9 @@ wrangler d1 migrations apply yt-captions-staging --env staging --remote
 
 ## First deploy
 
+0. For local sign-in/JWT work, copy `.dev.vars.example` to `.dev.vars` and set
+   `JWT_SECRET` / `ADMIN_TOKEN` (anonymous browsing and authoring work without
+   them).
 1. `wrangler d1 create yt-captions-staging` and `wrangler d1 create yt-captions-production`;
    put the returned ids in `wrangler.jsonc` (the committed ids are placeholders).
 2. `wrangler secret put JWT_SECRET --env staging` (32+ random bytes) and the same

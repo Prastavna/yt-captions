@@ -43,3 +43,5 @@ components.d.ts
 
 # Release artifacts
 release
+
+!.dev.vars.example
