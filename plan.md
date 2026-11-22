@@ -1,6 +1,6 @@
 # YT Captions — Implementation Plan
 
-_Last updated: 2026-11-20 · Status: planning (no code committed yet)_
+_Last updated: 2026-11-22 · Status: Phases 0–3 built (shell, overlay, in-page editor); API next_
 
 A community-driven captions/lyrics extension for YouTube, for Chrome and Firefox.
 
@@ -18,16 +18,17 @@ Users can:
 
 ### MVP (v1.0)
 
-| In                                                    | Out                                     |
-| ----------------------------------------------------- | --------------------------------------- |
-| Chrome (MV3) + Firefox (MV2) builds from one codebase | Safari, Edge store listing              |
-| YouTube watch pages (`youtube.com/watch`)             | YouTube Music, Shorts, embedded players |
-| Line-level timed captions                             | Word-level karaoke timing               |
-| Tap-to-sync authoring in a full-page editor           | SRT/VTT import, waveform editor         |
-| Shadow-DOM overlay with full styling customization    | In-video (burned-in) rendering          |
-| Browse + choose + vote + report + leaderboard         | Comments, playlists, social features    |
-| Anonymous-first identity, optional Google sign-in     | Email/password accounts                 |
-| Worker + D1 API, moderation queue, rate limits        | Mobile app, web player                  |
+| In                                                    | Out                                          |
+| ----------------------------------------------------- | -------------------------------------------- |
+| Chrome (MV3) + Firefox (MV2) builds from one codebase | Safari, Edge store listing                   |
+| YouTube watch pages (`youtube.com/watch`)             | YouTube Music, Shorts, embedded players      |
+| Line-level timed captions                             | Word-level karaoke timing                    |
+| In-page tap-to-sync editor over the real player       | Waveform editor, automatic speech alignment  |
+| SRT + WebVTT import (no tapping needed)               | Automatic timing inference from plain lyrics |
+| Shadow-DOM overlay with full styling customization    | In-video (burned-in) rendering               |
+| Browse + choose + vote + report + leaderboard         | Comments, playlists, social features         |
+| Anonymous-first identity, optional Google sign-in     | Email/password accounts                      |
+| Worker + D1 API, moderation queue, rate limits        | Mobile app, web player                       |
 
 ### User journeys to support at launch
 
@@ -42,18 +43,18 @@ Users can:
 
 These were chosen deliberately; revisit only with a reason.
 
-| #   | Decision                                                                     | Rationale                                                                                                                                                                 |
-| --- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | **WXT** as the extension framework (replaces CRXJS)                          | One codebase → Chrome MV3 + Firefox MV2 manifests, Vite HMR, shadow-root UI helper, `browser` API unification. CRXJS is Chrome-only and already broken here.              |
-| D2  | **Line-level timing** (`{ start, end, text }`)                               | Covers music videos well; keeps editor, storage, and rendering simple. Data model leaves room for words later.                                                            |
-| D3  | **Tap-to-sync editor** in a full-page tab                                    | Fastest way to author lyrics; popup is too cramped (Chrome caps at 800×600).                                                                                              |
-| D4  | **Shadow DOM overlay** mounted on the player container                       | Full styling freedom, no iframe postMessage plumbing, works with fullscreen/theater.                                                                                      |
-| D5  | **Anonymous-first, Google optional**                                         | Viewing/voting works instantly; sign-in is only needed to claim credit, publish without review, and rank.                                                                 |
-| D6  | **Cloudflare Workers + D1** backend in TypeScript                            | User directive. Replaces the old Go/Postgres/Valkey spec entirely.                                                                                                        |
-| D7  | **D1 as system of record**, KV cache only when measured necessary            | Indexed D1 reads are sub-millisecond; don't add cache complexity before there is traffic.                                                                                 |
-| D8  | Firefox ships **MV2**, Chrome **MV3**                                        | Firefox MV3 makes host permissions opt-in, which breaks silent content-script injection on YouTube. MV2 stays auto-granted and is still supported. WXT handles the split. |
-| D9  | **pnpm workspace monorepo**: `apps/extension`, `apps/api`, `packages/shared` | Caption/segment/validation types are shared by client and server; one lockfile; atomic refactors.                                                                         |
-| D10 | Keep **Vite+ (`vp`)** for format/lint/test, **plain Vite inside WXT**        | WXT peer-depends on real `vite` ≥6.3.4; the `vite → @voidzero-dev/vite-plus-core` override must go. `vp check` / `vp test` still work.                                    |
+| #   | Decision                                                                     | Rationale                                                                                                                                                                                                 |
+| --- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | **WXT** as the extension framework (replaces CRXJS)                          | One codebase → Chrome MV3 + Firefox MV2 manifests, Vite HMR, shadow-root UI helper, `browser` API unification. CRXJS is Chrome-only and already broken here.                                              |
+| D2  | **Line-level timing** (`{ start, end, text }`)                               | Covers music videos well; keeps editor, storage, and rendering simple. Data model leaves room for words later.                                                                                            |
+| D3  | **Tap-to-sync editor lives in an in-page drawer** over the real player       | Authors watch the actual video (no second tab, no iframe, works for age-restricted/members-only videos), paste-first workflow, and SRT/VTT import covers the no-tapping case. The popup stays a launcher. |
+| D4  | **Shadow DOM overlay** mounted on the player container                       | Full styling freedom, no iframe postMessage plumbing, works with fullscreen/theater.                                                                                                                      |
+| D5  | **Anonymous-first, Google optional**                                         | Viewing/voting works instantly; sign-in is only needed to claim credit, publish without review, and rank.                                                                                                 |
+| D6  | **Cloudflare Workers + D1** backend in TypeScript                            | User directive. Replaces the old Go/Postgres/Valkey spec entirely.                                                                                                                                        |
+| D7  | **D1 as system of record**, KV cache only when measured necessary            | Indexed D1 reads are sub-millisecond; don't add cache complexity before there is traffic.                                                                                                                 |
+| D8  | Firefox ships **MV2**, Chrome **MV3**                                        | Firefox MV3 makes host permissions opt-in, which breaks silent content-script injection on YouTube. MV2 stays auto-granted and is still supported. WXT handles the split.                                 |
+| D9  | **pnpm workspace monorepo**: `apps/extension`, `apps/api`, `packages/shared` | Caption/segment/validation types are shared by client and server; one lockfile; atomic refactors.                                                                                                         |
+| D10 | Keep **Vite+ (`vp`)** for format/lint/test, **plain Vite inside WXT**        | WXT peer-depends on real `vite` ≥6.3.4; the `vite → @voidzero-dev/vite-plus-core` override must go. `vp check` / `vp test` still work.                                                                    |
 
 ---
 
@@ -103,10 +104,10 @@ yt-captions/
 │  │  ├─ wxt.config.ts           # manifests, permissions, Nuxt UI plugin
 │  │  ├─ entrypoints/
 │  │  │  ├─ background.ts
-│  │  │  ├─ content.ts           # bridge + overlay mount
+│  │  │  ├─ content.ts           # bridge, overlay + editor drawer mounts
+│  │  │  ├─ content/             # Overlay.vue, EditorDrawer.vue, entry
 │  │  │  ├─ popup/               # index.html, main.ts, App.vue, router
-│  │  │  ├─ editor/              # full-page tap-to-sync editor
-│  │  │  └─ overlay/             # content-ui (shadow root)
+│  │  │  └─ background.ts
 │  │  ├─ components/             # CaptionLine, LangPicker, StyleControls, …
 │  │  ├─ composables/            # useSession, useSettings, useCaptions, usePlayer
 │  │  ├─ lib/                    # api client, storage, video-id, timing utils
@@ -311,13 +312,13 @@ Validation (in `packages/shared`, used by client **and** server):
 
 ### Entrypoints
 
-| Entrypoint      | Responsibility                                                                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `background.ts` | Single API client, session/JWT, anon id, response cache (5 min), message router (`getVideoContext`, `getCaptions`, `vote`, `submit`…) |
-| `content.ts`    | Runs at `document_idle` on `*://*.youtube.com/*`; detects video changes (SPA), owns the player bridge, mounts overlay shadow root     |
-| `overlay/`      | Vue UI in shadow root: caption lines, language/version picker, sync nudge, quick style toggle                                         |
-| `popup/`        | Vue + Nuxt UI, 3 routes: **Submit**, **Browse**, **Settings**                                                                         |
-| `editor/`       | Full-page tap-to-sync authoring (opened via `browser.tabs.create`)                                                                    |
+| Entrypoint         | Responsibility                                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `background.ts`    | Single API client, session/JWT, anon id, response cache (5 min), message router (`getVideoContext`, `getCaptions`, `vote`, `submit`…)                   |
+| `content.ts`       | Runs at `document_idle` on `*://*.youtube.com/*`; detects video changes (SPA), owns the player bridge, mounts/removes the overlay and the editor drawer |
+| `overlay/`         | Vue UI in shadow root: caption lines, language/version picker, sync nudge, quick style toggle                                                           |
+| `popup/`           | Vue + Nuxt UI, 3 routes: **Submit**, **Browse**, **Settings**                                                                                           |
+| `EditorDrawer.vue` | In-page sidebar (shadow root, fixed right, resizable): paste lyrics, tap-to-sync, SRT/VTT import, draft lifecycle, keyboard shortcuts                   |
 
 ### Video detection (SPA-safe)
 
@@ -376,19 +377,22 @@ type Settings = {
 - Stored in `storage.sync` (small, cross-device); drafts, JWT, anon id, caches in `storage.local`.
 - Live preview in Settings uses the same `CaptionPreview` component as the overlay.
 
-### Editor (tap-to-sync)
+### Editor (in-page drawer)
 
-1. Open from popup; page knows the current video via query param.
-2. Paste lyrics → auto-split into lines; pick language; title optional.
-3. Play/pause with Space; stamp the current line start with a big Tap button (or `S`).
-4. Backspace/undo; click a line to seek and re-stamp; drag handles for end times; ±50 ms nudge.
-5. Live preview against the actual video (embedded iframe player) or a scrubbable timeline preview.
-6. Autosave draft to `storage.local` per `videoId:language`; resume prompt on return.
-7. Submit → `pending` for anonymous users (with a clear "under review" state).
+1. Open from the popup (**Open editor**, message → content script) or `Alt+Shift+E` on a watch page. The drawer is a fixed, resizable column on the right; it never navigates away from the video.
+2. Two ways in:
+   - **Paste lyrics** → auto-split into lines; play and press `S` / **Stamp** for each line start, or close the last line.
+   - **Import SRT / WebVTT** → cues become pre-timed lines; no tapping needed.
+3. Language + optional title; drafts autosave to `storage.local` per `videoId:language` and resume on return.
+4. Edit any line's start/end by hand (`mm:ss.cc`), click a line to seek, undo with `Ctrl/Cmd+Z`, discard the draft.
+5. Validation is the shared schema (`packages/shared`): overlaps, minimum duration, line limits, duplicate spam; issues are listed before submitting.
+6. The drawer drives the **real** player (`lib/player.ts`): play/pause, seek, per-frame clock. While it is open the overlay adds the covered width to its right padding so centered captions stay visible.
+7. Keyboard: `S` stamp, `Space` play/pause, `Esc` close, `Alt+Shift+E` toggle (`Alt+E` is Chrome's menu on Linux/Windows). Key events inside the drawer are isolated from YouTube's shortcuts by the shadow root.
+8. Submit → `pending` for anonymous users (with a clear "under review" state).
 
 ### Popup pages
 
-- **Submit**: current video header, detected language, draft status, "Continue editing" / "Start from lyrics", link to editor.
+- **Submit**: current video header, draft hint, **Open editor** (opens the drawer), hotkey reminder.
 - **Browse**: list of submissions for the current video (score, author, line count, duration), select active one, vote, report.
 - **Settings**: style/position presets with live preview, sync offset, hide-native toggle, default language, sign-in state, "reset to defaults".
 
@@ -439,14 +443,15 @@ Estimates are rough dev-days for one experienced dev; each phase ends in a demoa
 
 ### Phase 3 — Tap-to-sync editor (4–6 d) — ✅ done 2026-11-20
 
-- [x] Full-page editor route + draft storage per video/language.
+- [x] In-page editor drawer mounted on the watch page (opened from the popup or `Alt+Shift+E`), driving the real player.
 - [x] Lyric paste, line splitting, language picker.
 - [x] Tap/space stamping, undo, re-stamp, end-time editing, nudge.
+- [x] SRT + WebVTT import with repair reporting (overlaps, short cues, truncation).
 - [x] Full validation from `packages/shared` with inline errors.
 - [x] Preview against video; resume/discard drafts.
-- [x] Tests for the timing state machine.
+- [x] Tests for the timing state machine, subtitle parser and import pipeline.
 
-**Done when:** a 3-minute song can be captioned in under ~5 minutes of tapping, drafts survive reload, and invalid output is blocked with clear messages. _(Draft round-trip and validation verified; the 5-minute authoring target needs a real user session with playback.)_
+**Done when:** a 3-minute song can be captioned in under ~5 minutes of tapping, drafts survive reload, and invalid output is blocked with clear messages. _(Draft round-trip, import and validation verified in a built-bundle harness; the 5-minute authoring target needs a real user session with playback.)_
 
 ### Phase 4 — API + D1 (5–8 d)
 
@@ -512,19 +517,22 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
 
 ## 10. Risks & mitigations
 
-| Risk                                                                             | Impact                             | Mitigation                                                                                                                                     |
-| -------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| WXT vs Vite+ version conflict                                                    | build deadlock                     | Remove the `vite` override globally; WXT uses real Vite. Keep `vp` only for lint/format/test. Spike in Phase 0; fallback = plain Vite scripts. |
-| Nuxt UI 4 + WXT/Tailwind 4 quirks                                                | popup or shadow UI fails to build  | Phase 0 spike covers popup **and** content UI before anything else is built; fallback = Nuxt UI in popup only, hand-rolled CSS in overlay.     |
-| YouTube DOM/player changes                                                       | overlay breaks silently            | Single `player.ts` adapter, selector fallbacks, video-id observer, version pin in error reports.                                               |
-| WXT shadow host is 0×0 and its `all:initial!important` reset beats inline styles | overlay collapses                  | Never style the host; size the inner `uiContainer` instead (absolute, 100%), which resolves against `#movie_player`. Verified in Firefox.      |
-| Firefox MV3 host permission friction                                             | silent injection fails             | Ship Firefox MV2 (D8).                                                                                                                         |
-| D1 single-writer throughput & 2 MB rows                                          | slow writes, rejected big captions | 256 KB cap, batch writes, indexed reads, KV cache only if p95 regresses.                                                                       |
-| Anonymous identity is spoofable                                                  | spam, vote stuffing                | Anonymous submissions go to moderation; quotas + burst limits + duplicate hash; Google users publish directly.                                 |
-| Google OAuth in extensions                                                       | sign-in impossible on one browser  | Worker-mediated PKCE flow (no client secret in extension) validated in Phase 6; sign-in is optional so it never blocks MVP.                    |
-| Copyright of submitted lyrics                                                    | takedowns/legal                    | Report + moderation workflow, DMCA page, no ads/monetization at launch, clear ToS placing responsibility on submitters.                        |
-| Store review (remote code, permissions, single purpose)                          | rejection                          | No remote scripts, YouTube-only host permission, privacy policy, minimal permission list.                                                      |
-| Repo has no commits                                                              | data loss during restructure       | Phase 0 first task; commit before touching anything.                                                                                           |
+| Risk                                                                             | Impact                                            | Mitigation                                                                                                                                       |
+| -------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| WXT vs Vite+ version conflict                                                    | build deadlock                                    | Remove the `vite` override globally; WXT uses real Vite. Keep `vp` only for lint/format/test. Spike in Phase 0; fallback = plain Vite scripts.   |
+| Nuxt UI 4 + WXT/Tailwind 4 quirks                                                | popup or shadow UI fails to build                 | Phase 0 spike covers popup **and** content UI before anything else is built; fallback = Nuxt UI in popup only, hand-rolled CSS in overlay.       |
+| YouTube DOM/player changes                                                       | overlay breaks silently                           | Single `player.ts` adapter, selector fallbacks, video-id observer, version pin in error reports.                                                 |
+| WXT shadow host is 0×0 and its `all:initial!important` reset beats inline styles | overlay collapses                                 | Never style the host; size the inner `uiContainer` instead (absolute, 100%), which resolves against `#movie_player`. Verified in Firefox.        |
+| Shadow-root typing triggers YouTube's single-key shortcuts                       | typing in the editor pauses/fullscreens the video | `isolateEvents: true` on the drawer's shadow root plus an editable-target guard; verified that page listeners see zero keydowns from the drawer. |
+| Editor drawer covers part of the player and the caption                          | active line hidden while authoring                | Overlap measured from the drawer/player rects; centered caption positions add it to their right padding (clamped to 60% of the player).          |
+| Fullscreen hides body-anchored UI                                                | editor disappears in fullscreen                   | `fullscreenchange` re-parents the drawer host into the fullscreen element and back to `body`. Implemented; needs a live fullscreen pass.         |
+| Firefox MV3 host permission friction                                             | silent injection fails                            | Ship Firefox MV2 (D8).                                                                                                                           |
+| D1 single-writer throughput & 2 MB rows                                          | slow writes, rejected big captions                | 256 KB cap, batch writes, indexed reads, KV cache only if p95 regresses.                                                                         |
+| Anonymous identity is spoofable                                                  | spam, vote stuffing                               | Anonymous submissions go to moderation; quotas + burst limits + duplicate hash; Google users publish directly.                                   |
+| Google OAuth in extensions                                                       | sign-in impossible on one browser                 | Worker-mediated PKCE flow (no client secret in extension) validated in Phase 6; sign-in is optional so it never blocks MVP.                      |
+| Copyright of submitted lyrics                                                    | takedowns/legal                                   | Report + moderation workflow, DMCA page, no ads/monetization at launch, clear ToS placing responsibility on submitters.                          |
+| Store review (remote code, permissions, single purpose)                          | rejection                                         | No remote scripts, YouTube-only host permission, privacy policy, minimal permission list.                                                        |
+| Repo has no commits                                                              | data loss during restructure                      | Phase 0 first task; commit before touching anything.                                                                                             |
 
 ---
 
@@ -597,9 +605,16 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
   - Verified against the **built** content script in a mock player: 640×360 overlay, demo line at 28 px, drag persisted `{x:26,y:40}`, nudge persisted `+50 ms`, hint rendered. 41 tests green.
   - Found and fixed a real WXT trap: the shadow host is 0×0 and its `all:initial!important` reset beats inline styles, so the inner container must be sized instead (recorded in risks).
 - **2026-11-20 — Phase 3 complete.**
-  - Full-page editor at `/editor.html?videoId=…`, opened from the popup, with an embedded YouTube player.
-  - Talks to the embed over the postMessage protocol (no remote script, MV3-safe); playback time is interpolated between `infoDelivery` messages. Verified live: 10 infoDelivery frames with advancing currentTime.
+  - First take: a full-page editor at `/editor.html?videoId=…` with an embedded YouTube player driven over the postMessage protocol (no remote script, MV3-safe).
   - Draft model in `lib/editor-model.ts`: stamping, previous-line closing, end inference, time parsing/formatting, validation via the shared schema (10 tests).
   - Drafts persist in `storage.local` per video+language, auto-save with debounce, resume on open, discard with confirmation.
   - Editor UI: lyric paste/split, language/title, per-line time editing, next-line prompt, live preview, issue list, play/pause + stamp + undo (Space / S / Ctrl+Z).
-  - 54 tests green; both builds green; editor rendered against the real YouTube embed in a harness.
+  - 54 tests green; both builds green.
+- **2026-11-22 — Phase 3 revised: editor moved onto the watch page, SRT/VTT import.**
+  - The separate editor tab, `editor.html` and `lib/embed-player.ts` are gone. The editor is now a resizable right-edge drawer on the watch page (`EditorDrawer.vue`, shadow root, opened from the popup or `Alt+Shift+E`).
+  - It drives the **real** player (`lib/player.ts`: rAF clock, seek, play/pause), so members-only/age-restricted videos work and there is no second player to keep in sync.
+  - While the drawer is open the caption overlay adds the covered width to its right padding (measured from the rects, clamped to 60%) so the active line stays visible; it re-centers when the drawer closes.
+  - SRT + WebVTT parser in `packages/shared` (`subtitles.ts`) with per-cue issue reporting; import pipeline in `lib/subtitle-import.ts` repairs overlaps, drops sub-300 ms cues, truncates long cues and reports every adjustment. 22 new tests.
+  - Shadow-root key isolation (`isolateEvents: true`): typing in the drawer cannot trigger YouTube shortcuts. Harness check: 0 page-level keydowns from two synthetic keys typed in the drawer, while page-level `S` still stamps.
+  - Popup **Open editor** now messages the active tab and shows a reload hint if the content script is not there.
+  - Verified in the built-bundle harness: 420×760 drawer, saved draft with 5 lines, `S` stamp persisted, SRT import produced 3 ready lines ("Imported 3 of 3 cues from SRT"), Esc closed the drawer and re-centered the caption, overlay padding-right `calc(4% + 240px)` at a 240 px overlap. 76 tests green; both builds green.

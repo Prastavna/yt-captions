@@ -91,14 +91,16 @@ and the phase breakdown.
 # Layout
 
 ```
-apps/extension   WXT extension (popup, content script, overlay, editor)
+apps/extension   WXT extension (popup, content script, overlay, editor drawer)
 apps/api         Cloudflare Worker + D1 (Phase 4, see apps/api/AGENTS.md)
-packages/shared  Caption schemas, validation, types shared by both sides
+packages/shared  Caption schemas, validation, subtitle parsing, types
 ```
 
-The popup is a Vue 3 + Nuxt UI application. The overlay is a Vue app mounted in a
-shadow root inside the YouTube player, styled with plain CSS custom properties
-(Nuxt UI/Tailwind is intentionally not used inside the shadow root).
+The popup is a Vue 3 + Nuxt UI application. The overlay and the editor drawer are
+separate Vue apps mounted in shadow roots on the watch page, styled with plain
+CSS custom properties (Nuxt UI/Tailwind is intentionally not used inside the
+shadow roots). The editor drawer drives the real YouTube player and can import
+SRT/WebVTT files.
 
 # Commands
 
@@ -115,8 +117,12 @@ Use `pnpm` and `vp` — never npm/yarn, never install Vitest/Oxlint/Oxfmt direct
 - Nuxt UI theme/config changes belong in `apps/extension/ui-config.ts`.
 - Shared caption/segment logic belongs in `packages/shared` and must be used by
   both the client and the API. Never duplicate validation.
+- Subtitle parsing (SRT/WebVTT) lives in `packages/shared/src/subtitles.ts`; the
+  importer repairs files but must keep reporting what it changed.
 - YouTube DOM access is isolated behind `apps/extension/lib/player.ts` (one file
   to fix when YouTube changes).
+- The editor drawer and the overlay are shadow-root UIs: plain CSS only, and
+  key events from the drawer must stay inside it (`isolateEvents`).
 - Settings schema is versioned; add a migration when changing it.
 
 <!-- YT-CAPTIONS END -->

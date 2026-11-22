@@ -1,19 +1,47 @@
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { createShadowRootUi } from "wxt/utils/content-script-ui/shadow-root";
 import { createApp, type App } from "vue";
+import { browser } from "wxt/browser";
 import { activeSegmentAt, parseSettings } from "@yt-captions/shared";
+import EditorDrawer from "./EditorDrawer.vue";
 import Overlay from "./Overlay.vue";
 import "../../styles/caption.css";
-import { getVideoId } from "../../lib/video-id";
-import { overlayState, showOverlayHint } from "../../lib/overlay-state";
-import { loadSettings, settingsStorage, watchSettings } from "../../lib/settings";
-import { createPlaybackClock } from "../../lib/player";
+import "../../styles/editor.css";
 import { DEMO_CAPTION, isDemoEnabled } from "../../lib/demo-caption";
+import { requestEditorAction } from "../../lib/editor-actions";
 import { setNativeCaptionsHidden } from "../../lib/native-captions";
+import { overlayState, showOverlayHint } from "../../lib/overlay-state";
+import { createPlaybackClock } from "../../lib/player";
+import { loadSettings, settingsStorage, watchSettings } from "../../lib/settings";
+import { getVideoId } from "../../lib/video-id";
 
-interface OverlayUi {
+interface ShadowUi {
   mount(): void;
   remove(): void;
+  shadowHost: HTMLElement;
+  shadow: ShadowRoot;
+  uiContainer: HTMLElement;
+}
+
+interface EditorMessage {
+  type: "ytc:editor";
+  action: "open" | "close" | "toggle";
+}
+
+function isEditorMessage(value: unknown): value is EditorMessage {
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    record.type === "ytc:editor" &&
+    (record.action === "open" || record.action === "close" || record.action === "toggle")
+  );
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
 }
 
 const SYNC_STEP_MS = 50;
@@ -25,9 +53,14 @@ export default defineContentScript({
   cssInjectionMode: "ui",
 
   async main(ctx) {
-    let ui: OverlayUi | null = null;
-    let host: HTMLElement | null = null;
-    let mounting = false;
+    let overlay: ShadowUi | null = null;
+    let overlayHost: HTMLElement | null = null;
+    let drawer: ShadowUi | null = null;
+    let drawerHost: HTMLElement | null = null;
+    let drawerVideoId: string | null = null;
+    let openingDrawer = false;
+    let mountingOverlay = false;
+    let insetObserver: ResizeObserver | null = null;
     let stopClock: (() => void) | null = null;
     let demoEnabled = isDemoEnabled(location.search);
     let lastText = "";
@@ -57,7 +90,19 @@ export default defineContentScript({
 
     function startClock(): void {
       stopClock?.();
-      stopClock = createPlaybackClock(({ time }) => renderFrame(time));
+      // Playback time for the drawer is throttled to ~10 Hz: reactive updates
+      // at 60 Hz would re-render a list of up to 2,000 lines every frame.
+      // Stamps read the player directly instead (lib/player.ts).
+      let lastUiUpdate = 0;
+      stopClock = createPlaybackClock(({ time, playing, duration }) => {
+        renderFrame(time);
+        const now = performance.now();
+        if (now - lastUiUpdate < 100 && playing === overlayState.playing) return;
+        lastUiUpdate = now;
+        overlayState.time = time;
+        overlayState.playing = playing;
+        overlayState.duration = duration;
+      });
     }
 
     function stopClockIfRunning(): void {
@@ -65,21 +110,24 @@ export default defineContentScript({
       stopClock = null;
       lastText = "";
       overlayState.text = "";
+      overlayState.time = 0;
+      overlayState.duration = 0;
+      overlayState.playing = false;
     }
 
-    async function ensureMounted(): Promise<void> {
-      if (mounting) return;
-      if (ui !== null) {
+    async function ensureOverlay(): Promise<void> {
+      if (mountingOverlay) return;
+      if (overlay !== null) {
         // YouTube can replace the player node on SPA updates; remount if our
         // host was removed from the document.
-        if (host?.isConnected === true) return;
-        teardown();
+        if (overlayHost?.isConnected === true) return;
+        teardownOverlay();
       }
       const videoId = getVideoId(location.href);
       const anchor = document.querySelector("#movie_player");
       if (videoId === null || anchor === null) return;
 
-      mounting = true;
+      mountingOverlay = true;
       try {
         const mounted = await createShadowRootUi<App>(ctx, {
           name: "yt-captions-overlay",
@@ -113,31 +161,207 @@ export default defineContentScript({
           return;
         }
 
-        ui = mounted;
-        host = mounted.shadowHost;
+        overlay = mounted;
+        overlayHost = mounted.shadowHost;
         startClock();
       } finally {
-        mounting = false;
+        mountingOverlay = false;
       }
     }
 
-    function teardown(): void {
-      ui?.remove();
-      ui = null;
-      host = null;
+    function teardownOverlay(): void {
+      overlay?.remove();
+      overlay = null;
+      overlayHost = null;
       stopClockIfRunning();
+    }
+
+    /**
+     * The drawer is fixed to the viewport, so it overlaps the right side of the
+     * player on most layouts. Report that overlap to the overlay so centered
+     * caption positions move left instead of hiding under the drawer.
+     */
+    function updateCaptionInset(): void {
+      const dock = drawerHost?.shadowRoot?.querySelector(".ytc-drawer");
+      const player = document.querySelector<HTMLElement>("#movie_player");
+      if (!(dock instanceof HTMLElement) || player === null) {
+        overlayState.captionInsetRight = 0;
+        return;
+      }
+
+      const dockRect = dock.getBoundingClientRect();
+      const playerRect = player.getBoundingClientRect();
+      const overlap = Math.max(
+        0,
+        Math.min(playerRect.right, dockRect.right) - Math.max(playerRect.left, dockRect.left),
+      );
+      // Never squeeze captions into less than 40% of the player (miniplayer).
+      const limited = Math.min(overlap, playerRect.width * 0.6);
+      // Player pixels, not viewport pixels (the miniplayer is scaled).
+      const scale =
+        playerRect.width > 0 && player.offsetWidth > 0 ? playerRect.width / player.offsetWidth : 1;
+      overlayState.captionInsetRight = Math.round(limited / scale);
+    }
+
+    function observeInset(): void {
+      insetObserver?.disconnect();
+      const dock = drawerHost?.shadowRoot?.querySelector(".ytc-drawer");
+      const player = document.querySelector<HTMLElement>("#movie_player");
+      if (typeof ResizeObserver === "undefined") {
+        updateCaptionInset();
+        return;
+      }
+      insetObserver = new ResizeObserver(updateCaptionInset);
+      if (dock instanceof HTMLElement) insetObserver.observe(dock);
+      if (player !== null) insetObserver.observe(player);
+      updateCaptionInset();
+    }
+
+    function closeDrawer(): void {
+      insetObserver?.disconnect();
+      insetObserver = null;
+      drawer?.remove();
+      drawer = null;
+      drawerHost = null;
+      drawerVideoId = null;
+      overlayState.captionInsetRight = 0;
+    }
+
+    async function openDrawer(): Promise<void> {
+      const videoId = getVideoId(location.href);
+      if (videoId === null) return;
+      if (drawer !== null) {
+        if (drawerVideoId === videoId) return;
+        closeDrawer();
+      }
+      if (openingDrawer) return;
+
+      openingDrawer = true;
+      try {
+        const mounted = await createShadowRootUi<App>(ctx, {
+          name: "yt-captions-editor",
+          position: "overlay",
+          anchor: document.body,
+          isolateEvents: true,
+          onMount(container) {
+            const app = createApp(EditorDrawer, {
+              videoId,
+              initialLanguage: overlayState.settings.defaultLanguage ?? "en",
+              requestClose: () => closeDrawer(),
+            });
+            app.mount(container);
+            return app;
+          },
+          onRemove(app) {
+            app?.unmount();
+          },
+        });
+
+        mounted.mount();
+
+        const container = mounted.uiContainer;
+        container.style.position = "fixed";
+        container.style.top = "0";
+        container.style.right = "0";
+        container.style.bottom = "0";
+        container.style.left = "auto";
+        container.style.width = "auto";
+        container.style.height = "auto";
+        container.style.pointerEvents = "auto";
+        container.style.zIndex = "2147483000";
+
+        if (getVideoId(location.href) !== videoId) {
+          mounted.remove();
+          return;
+        }
+
+        drawer = mounted;
+        drawerHost = mounted.shadowHost;
+        drawerVideoId = videoId;
+
+        // Fullscreen only paints the fullscreen element's subtree, so move the
+        // host inside it while active.
+        const fullscreenElement = document.fullscreenElement;
+        if (fullscreenElement !== null) fullscreenElement.append(mounted.shadowHost);
+
+        observeInset();
+      } catch (error) {
+        console.warn("[yt-captions] could not open the editor", error);
+      } finally {
+        openingDrawer = false;
+      }
+    }
+
+    function onFullscreenChange(): void {
+      if (drawerHost === null) return;
+      const fullscreenElement = document.fullscreenElement;
+      if (fullscreenElement !== null) {
+        if (!fullscreenElement.contains(drawerHost)) fullscreenElement.append(drawerHost);
+      } else if (drawerHost.parentElement !== document.body) {
+        document.body.append(drawerHost);
+      }
+      updateCaptionInset();
     }
 
     function sync(): void {
       demoEnabled = isDemoEnabled(location.search);
-      if (getVideoId(location.href) === null) {
-        teardown();
+      const videoId = getVideoId(location.href);
+      if (videoId === null) {
+        teardownOverlay();
+        closeDrawer();
         return;
       }
-      void ensureMounted();
+      if (drawer !== null && drawerVideoId !== videoId) closeDrawer();
+      void ensureOverlay();
     }
 
     function onKeydown(event: KeyboardEvent): void {
+      const origin = event.composedPath()[0] ?? event.target;
+
+      // Alt+E is Chrome's own menu shortcut on Linux/Windows, so the editor
+      // uses Alt+Shift+E. Key events from inside the drawer are isolated by its
+      // shadow root and never reach this listener.
+      if (
+        event.altKey &&
+        event.shiftKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        event.code === "KeyE"
+      ) {
+        if (isEditableTarget(origin)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (drawer === null) void openDrawer();
+        else closeDrawer();
+        return;
+      }
+
+      if (drawer !== null) {
+        if (
+          event.key === "Escape" &&
+          !event.altKey &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !isEditableTarget(origin)
+        ) {
+          closeDrawer();
+          return;
+        }
+        if (!event.altKey && !event.metaKey && !isEditableTarget(origin)) {
+          if (!event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === "s") {
+            event.preventDefault();
+            requestEditorAction("stamp");
+            return;
+          }
+          if (event.ctrlKey && event.key.toLowerCase() === "z") {
+            event.preventDefault();
+            requestEditorAction("undo");
+            return;
+          }
+        }
+      }
+
+      // Sync nudge: [ delays, ] advances, in 50 ms steps.
       if (
         event.defaultPrevented ||
         event.altKey ||
@@ -148,14 +372,7 @@ export default defineContentScript({
         return;
       }
       if (!overlayState.settings.enabled || overlayState.text === "") return;
-
-      const target = event.target;
-      if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-      ) {
-        return;
-      }
+      if (isEditableTarget(origin)) return;
 
       const delta = event.key === "]" ? SYNC_STEP_MS : -SYNC_STEP_MS;
       const next = Math.min(
@@ -167,12 +384,26 @@ export default defineContentScript({
       void settingsStorage.setValue(parseSettings(overlayState.settings));
     }
 
+    const onMessage = (raw: unknown): Promise<{ ok: boolean }> | undefined => {
+      if (!isEditorMessage(raw)) return undefined;
+      if (raw.action === "open") void openDrawer();
+      else if (raw.action === "close") closeDrawer();
+      else if (drawer === null) void openDrawer();
+      else closeDrawer();
+      return Promise.resolve({ ok: true });
+    };
+
+    browser.runtime.onMessage.addListener(onMessage);
+    ctx.onInvalidated(() => browser.runtime.onMessage.removeListener(onMessage));
+
     // YouTube is a SPA: the player survives navigation, so re-evaluate on its
     // navigation event instead of reloading the page.
     ctx.addEventListener(window, "yt-navigate-finish", sync);
     ctx.addEventListener(window, "yt-page-data-updated", sync);
     ctx.addEventListener(window, "yt-player-updated", sync);
     ctx.addEventListener(window, "keydown", onKeydown);
+    ctx.addEventListener(window, "resize", updateCaptionInset);
+    ctx.addEventListener(document, "fullscreenchange", onFullscreenChange);
     sync();
 
     // The player may not exist yet on cold loads; wait for it once.

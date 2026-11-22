@@ -5,7 +5,18 @@ import { captionStyle } from "../../lib/caption-style";
 import { overlayState } from "../../lib/overlay-state";
 import { settingsStorage } from "../../lib/settings";
 
-const style = computed(() => captionStyle(overlayState.settings));
+const style = computed(() => {
+  const base = captionStyle(overlayState.settings);
+
+  // While the editor drawer is open it covers the right edge of the player.
+  // Adding the overlap to the right padding keeps centered captions in the
+  // middle of the visible video instead of underneath the drawer.
+  if (overlayState.settings.position !== "custom" && overlayState.captionInsetRight > 0) {
+    base.container.paddingRight = `calc(4% + ${overlayState.captionInsetRight}px)`;
+  }
+
+  return base;
+});
 const visible = computed(() => overlayState.settings.enabled && overlayState.text !== "");
 const draggable = computed(() => overlayState.settings.position === "custom");
 

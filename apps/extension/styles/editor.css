@@ -1,0 +1,458 @@
+/*
+ * In-page editor drawer. Plain CSS because it lives in its own shadow root and
+ * deliberately does not pull Tailwind/Nuxt UI into the YouTube page. Every rule
+ * is scoped under .ytc-drawer (caption.css is injected into this shadow root
+ * too, and this file is injected into the caption overlay's shadow root).
+ */
+
+.ytc-drawer {
+  --ytc-editor-bg: #181818;
+  --ytc-editor-panel: #212121;
+  --ytc-editor-border: #303030;
+  --ytc-editor-text: #f1f1f1;
+  --ytc-editor-muted: #aaaaaa;
+  --ytc-editor-accent: #3ea6ff;
+  --ytc-editor-danger: #ff7b72;
+  --ytc-editor-ok: #4ade80;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100vh;
+  max-height: 100vh;
+  max-width: 100vw;
+  overflow: hidden;
+  background: var(--ytc-editor-bg);
+  color: var(--ytc-editor-text);
+  border-left: 1px solid var(--ytc-editor-border);
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.5);
+  font-family: Roboto, "YouTube Sans", "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  outline: none;
+}
+
+.ytc-drawer *,
+.ytc-drawer *::before,
+.ytc-drawer *::after {
+  box-sizing: border-box;
+}
+
+.ytc-drawer__resize {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.ytc-drawer__resize:hover {
+  background: rgba(62, 166, 255, 0.35);
+}
+
+.ytc-drawer__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 10px 14px;
+  border-bottom: 1px solid var(--ytc-editor-border);
+}
+
+.ytc-drawer__heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ytc-drawer__heading strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ytc-drawer__meta {
+  color: var(--ytc-editor-muted);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ytc-drawer__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ytc-drawer .ytc-saved {
+  color: var(--ytc-editor-ok);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.ytc-drawer .ytc-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ytc-editor-muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.ytc-drawer .ytc-icon:hover {
+  background: #303030;
+  color: var(--ytc-editor-text);
+}
+
+.ytc-drawer__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ytc-drawer .ytc-meta {
+  display: flex;
+  gap: 8px;
+}
+
+.ytc-drawer .ytc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ytc-drawer .ytc-field--grow {
+  flex: 1;
+}
+
+.ytc-drawer .ytc-label {
+  color: var(--ytc-editor-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ytc-drawer .ytc-input,
+.ytc-drawer .ytc-textarea {
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid var(--ytc-editor-border);
+  border-radius: 6px;
+  background: #0f0f0f;
+  color: var(--ytc-editor-text);
+  font: inherit;
+}
+
+.ytc-drawer .ytc-input:focus,
+.ytc-drawer .ytc-textarea:focus {
+  border-color: var(--ytc-editor-accent);
+  outline: none;
+}
+
+.ytc-drawer .ytc-textarea {
+  min-height: 72px;
+  max-height: 180px;
+  resize: vertical;
+}
+
+.ytc-drawer .ytc-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ytc-drawer .ytc-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ytc-drawer .ytc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ytc-drawer .ytc-row--between {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ytc-drawer .ytc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--ytc-editor-border);
+  border-radius: 6px;
+  background: #272727;
+  color: var(--ytc-editor-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ytc-drawer .ytc-btn:hover:not(:disabled) {
+  background: #333333;
+}
+
+.ytc-drawer .ytc-btn:focus-visible {
+  outline: 2px solid var(--ytc-editor-accent);
+  outline-offset: 1px;
+}
+
+.ytc-drawer .ytc-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ytc-drawer .ytc-btn--primary {
+  border-color: transparent;
+  background: var(--ytc-editor-accent);
+  color: #0f0f0f;
+  font-weight: 600;
+}
+
+.ytc-drawer .ytc-btn--primary:hover:not(:disabled) {
+  background: #65b8ff;
+}
+
+.ytc-drawer .ytc-btn--ghost {
+  border-color: transparent;
+  background: transparent;
+}
+
+.ytc-drawer .ytc-btn--ghost:hover:not(:disabled) {
+  background: #272727;
+}
+
+.ytc-drawer .ytc-btn--danger {
+  color: var(--ytc-editor-danger);
+}
+
+.ytc-drawer .ytc-btn--stamp {
+  width: 100%;
+  height: 40px;
+  font-size: 13.5px;
+}
+
+.ytc-drawer .ytc-stamper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--ytc-editor-border);
+  border-radius: 8px;
+  background: var(--ytc-editor-panel);
+}
+
+.ytc-drawer .ytc-stamper__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ytc-drawer .ytc-mono {
+  color: var(--ytc-editor-muted);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ytc-drawer .ytc-stamper__text {
+  margin: 0;
+  min-height: 2.9em;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ytc-drawer .ytc-hint-text {
+  color: var(--ytc-editor-muted);
+  font-size: 10.5px;
+  text-align: right;
+}
+
+.ytc-drawer .ytc-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ytc-drawer .ytc-badge--warn {
+  background: rgba(255, 200, 80, 0.15);
+  color: #ffd166;
+}
+
+.ytc-drawer .ytc-badge--ok {
+  background: rgba(74, 222, 128, 0.15);
+  color: var(--ytc-editor-ok);
+}
+
+.ytc-drawer .ytc-lines {
+  max-height: 40vh;
+  overflow-y: auto;
+  border: 1px solid var(--ytc-editor-border);
+  border-radius: 8px;
+  background: #141414;
+}
+
+.ytc-drawer .ytc-line-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 62px 62px 18px;
+  gap: 4px;
+  align-items: center;
+  padding: 3px 6px;
+  border-bottom: 1px solid rgba(48, 48, 48, 0.7);
+}
+
+.ytc-drawer .ytc-line-row:last-child {
+  border-bottom: none;
+}
+
+.ytc-drawer .ytc-line-row.is-cursor {
+  background: rgba(62, 166, 255, 0.12);
+  box-shadow: inset 2px 0 0 var(--ytc-editor-accent);
+}
+
+.ytc-drawer .ytc-line-row__index {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ytc-editor-muted);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  text-align: right;
+  cursor: pointer;
+}
+
+.ytc-drawer .ytc-line-row__text {
+  min-width: 0;
+  padding: 2px 0;
+  overflow: hidden;
+  border: none;
+  background: transparent;
+  color: var(--ytc-editor-text);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ytc-drawer .ytc-line-row__text:hover,
+.ytc-drawer .ytc-line-row__index:hover {
+  color: var(--ytc-editor-accent);
+}
+
+.ytc-drawer .ytc-time {
+  width: 100%;
+  padding: 2px 3px;
+  border: 1px solid var(--ytc-editor-border);
+  border-radius: 4px;
+  background: #0f0f0f;
+  color: var(--ytc-editor-text);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 10px;
+}
+
+.ytc-drawer .ytc-time:focus {
+  border-color: var(--ytc-editor-accent);
+  outline: none;
+}
+
+.ytc-drawer .ytc-line-row__remove {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ytc-editor-muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ytc-drawer .ytc-line-row__remove:hover {
+  color: var(--ytc-editor-danger);
+}
+
+.ytc-drawer .ytc-empty {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--ytc-editor-border);
+  border-radius: 8px;
+  color: var(--ytc-editor-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.ytc-drawer .ytc-problems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #ffb4ab;
+  font-size: 11.5px;
+}
+
+.ytc-drawer .ytc-problems li::before {
+  content: "• ";
+}
+
+.ytc-drawer .ytc-hidden {
+  display: none;
+}
+
+.ytc-drawer__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--ytc-editor-border);
+  background: var(--ytc-editor-panel);
+}
+
+.ytc-drawer .ytc-toast {
+  position: absolute;
+  right: 12px;
+  bottom: 64px;
+  left: 12px;
+  z-index: 3;
+  max-height: 40%;
+  overflow-y: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--ytc-editor-border);
+  border-radius: 8px;
+  background: #0f0f0f;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  font-size: 12px;
+}
+
+.ytc-drawer .ytc-toast--success {
+  border-color: rgba(74, 222, 128, 0.5);
+  color: var(--ytc-editor-ok);
+}
+
+.ytc-drawer .ytc-toast--error {
+  border-color: rgba(255, 123, 114, 0.55);
+  color: #ffb4ab;
+}

@@ -3,8 +3,8 @@
 Community-submitted captions and lyrics for YouTube, for Chrome and Firefox.
 
 View captions over a video, pick between community submissions, submit your own
-with a fast tap-to-sync editor, vote, report, and customize every aspect of how
-captions look.
+with a fast in-page tap-to-sync editor (or import SRT/VTT), vote, report, and
+customize every aspect of how captions look.
 
 See [plan.md](./plan.md) for the architecture, phases and roadmap.
 
@@ -13,16 +13,16 @@ See [plan.md](./plan.md) for the architecture, phases and roadmap.
 - **Extension**: [WXT](https://wxt.dev) + Vue 3 + Nuxt UI 4 + Tailwind CSS 4
   (Chrome MV3 and Firefox MV2 from one codebase)
 - **API**: Cloudflare Workers + D1 (TypeScript)
-- **Shared**: `packages/shared` — caption schemas, validation and types used by
-  both the extension and the API
+- **Shared**: `packages/shared` — caption schemas, validation, subtitle parsing
+  and types used by both the extension and the API
 - **Tooling**: pnpm workspaces, Vite+ (`vp`) for format/lint/test
 
 ## Layout
 
 ```
-apps/extension   WXT extension (popup, content script, overlay, editor)
+apps/extension   WXT extension (popup, content script, overlay, editor drawer)
 apps/api         Cloudflare Worker + D1 (Phase 4)
-packages/shared  Shared types, zod schemas, validation
+packages/shared  Shared types, zod schemas, validation, SRT/VTT parser
 ```
 
 ## Development
