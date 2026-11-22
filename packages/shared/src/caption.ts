@@ -28,31 +28,40 @@ export interface CaptionInput {
   segments: CaptionSegment[];
 }
 
-export const captionInputSchema = z
-  .object({
-    videoId: z.string().regex(VIDEO_ID_PATTERN, "invalid YouTube video id"),
-    language: z.string().min(2).max(LIMITS.maxLanguageChars),
-    title: z.string().trim().min(1).max(LIMITS.maxTitleChars).optional(),
-    segments: z.array(captionSegmentSchema).min(1).max(LIMITS.maxSegments),
-  })
-  .superRefine((caption, ctx) => {
-    for (const problem of findSegmentProblems(caption.segments)) {
-      ctx.addIssue({
-        code: "custom",
-        message: problem.message,
-        path: problem.path,
-      });
-    }
+/** Structural caption fields shared by the editor and the API. */
+export const captionCoreSchema = z.object({
+  videoId: z.string().regex(VIDEO_ID_PATTERN, "invalid YouTube video id"),
+  language: z.string().min(2).max(LIMITS.maxLanguageChars),
+  title: z.string().trim().min(1).max(LIMITS.maxTitleChars).optional(),
+  segments: z.array(captionSegmentSchema).min(1).max(LIMITS.maxSegments),
+});
 
-    const bytes = payloadBytes(caption.segments);
-    if (bytes > LIMITS.maxPayloadBytes) {
-      ctx.addIssue({
-        code: "custom",
-        message: `caption payload is ${bytes} bytes, limit is ${LIMITS.maxPayloadBytes}`,
-        path: ["segments"],
-      });
-    }
-  });
+export type CaptionCore = z.infer<typeof captionCoreSchema>;
+
+/** Adds the semantic checks to any caption-shaped object. */
+export function applyCaptionChecks(
+  caption: Pick<CaptionCore, "segments">,
+  ctx: z.RefinementCtx,
+): void {
+  for (const problem of findSegmentProblems(caption.segments)) {
+    ctx.addIssue({
+      code: "custom",
+      message: problem.message,
+      path: problem.path,
+    });
+  }
+
+  const bytes = payloadBytes(caption.segments);
+  if (bytes > LIMITS.maxPayloadBytes) {
+    ctx.addIssue({
+      code: "custom",
+      message: `caption payload is ${bytes} bytes, limit is ${LIMITS.maxPayloadBytes}`,
+      path: ["segments"],
+    });
+  }
+}
+
+export const captionInputSchema = captionCoreSchema.superRefine(applyCaptionChecks);
 
 export interface SegmentProblem {
   path: (string | number)[];

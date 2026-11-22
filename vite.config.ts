@@ -16,6 +16,8 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["packages/**/*.test.ts", "apps/**/*.test.ts"],
+    // API tests run inside the Workers runtime via `pnpm test:api`; they use
+    // `cloudflare:test` and cannot run in the Node test environment.
+    include: ["packages/**/*.test.ts", "apps/extension/**/*.test.ts"],
   },
 });

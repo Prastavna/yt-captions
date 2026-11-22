@@ -12,6 +12,7 @@
     "check": "vp check && pnpm typecheck",
     "check:fix": "vp check --fix && pnpm typecheck",
     "test": "vp test",
+    "test:api": "pnpm -F @yt-captions/api test",
     "typecheck": "pnpm -r --if-present typecheck",
     "prepare": "vp config"
   },
@@ -23,7 +24,8 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild",
-      "vue-demi"
+      "vue-demi",
+      "workerd"
     ]
   }
 }

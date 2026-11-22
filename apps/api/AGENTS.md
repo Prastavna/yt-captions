@@ -33,12 +33,32 @@ See `plan.md` §6. Route handlers live in `src/routes`, business logic in
 pnpm -F @yt-captions/api dev          # wrangler dev (local D1)
 pnpm -F @yt-captions/api test         # vitest-pool-workers
 pnpm -F @yt-captions/api deploy       # production
+pnpm -F @yt-captions/api deploy:staging
 wrangler d1 migrations apply yt-captions --local
 wrangler d1 migrations apply yt-captions --remote
+wrangler d1 migrations apply yt-captions-staging --env staging --remote
 ```
+
+## First deploy
+
+1. `wrangler d1 create yt-captions-staging` and `wrangler d1 create yt-captions-production`;
+   put the returned ids in `wrangler.jsonc` (the committed ids are placeholders).
+2. `wrangler secret put JWT_SECRET --env staging` (32+ random bytes) and the same
+   for `production`. Sign-in is disabled without it.
+3. Optional Google OAuth: create a Web application client, add
+   `https://<worker>/v1/auth/google/callback` as a redirect URI, then set
+   `GOOGLE_CLIENT_ID` (var) and `GOOGLE_CLIENT_SECRET` (secret).
+4. `wrangler secret put ADMIN_TOKEN --env staging` for the moderation routes.
+   In production put the Worker behind Cloudflare Access; a request carrying
+   `Cf-Access-Jwt-Assertion` is trusted, otherwise `X-Admin-Token` must match
+   `ADMIN_TOKEN`.
+5. Apply migrations, then `wrangler deploy --env staging`.
 
 ## Testing
 
 API tests run inside the Workers runtime with `@cloudflare/vitest-pool-workers`
 and a local D1 database. Every endpoint gets a happy-path and an auth-failure
 test, plus one quota/duplicate test per mutation.
+
+`vitest` is a deliberate per-app devDependency here (the pool peers on it); the
+rest of the workspace keeps using `vp test`.

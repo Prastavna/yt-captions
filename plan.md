@@ -1,6 +1,6 @@
 # YT Captions — Implementation Plan
 
-_Last updated: 2026-11-22 · Status: Phases 0–3 built (shell, overlay, in-page editor); API next_
+_Last updated: 2026-11-22 · Status: Phases 0–6 built (extension, API + D1, accounts/moderation/leaderboard); launch hardening in progress_
 
 A community-driven captions/lyrics extension for YouTube, for Chrome and Firefox.
 
@@ -239,6 +239,8 @@ CREATE INDEX idx_users_google      ON users (google_id);
 ## 6. API design
 
 Base: `https://api.<domain>/v1`. JSON only. Errors: `{ "error": "message", "code": "MACHINE_CODE" }`.
+Bodies and responses use **camelCase** (`videoId`, `segments`) — the same shape as the
+shared TypeScript models — while query parameters keep the documented `videoId`/`lang` names.
 
 ### Endpoints
 
@@ -456,17 +458,17 @@ Estimates are rough dev-days for one experienced dev; each phase ends in a demoa
 
 **Done when:** a 3-minute song can be captioned in under ~5 minutes of tapping, drafts survive reload, and invalid output is blocked with clear messages. _(Draft round-trip, import and validation verified in a built-bundle harness; the 5-minute authoring target needs a real user session with playback.)_
 
-### Phase 4 — API + D1 (5–8 d)
+### Phase 4 — API + D1 (5–8 d) — ✅ built 2026-11-22
 
-- [ ] Worker app, `wrangler.jsonc` (dev/staging/prod), D1 migrations.
-- [ ] Repo layer with prepared statements + batch writes.
-- [ ] Endpoints: read, create, update, delete, vote, report, languages, health.
-- [ ] Anon identity middleware, quota counters, burst rate limits.
-- [ ] Validation + duplicate hashing + ownership checks.
-- [ ] `vitest-pool-workers` integration tests against local D1.
-- [ ] Deploy staging; basic load test; `EXPLAIN QUERY PLAN` on hot queries.
+- [x] Worker app, `wrangler.jsonc` (dev/staging/prod), D1 migrations.
+- [x] Repo layer with prepared statements + batch writes.
+- [x] Endpoints: read, create, update, delete, vote, report, languages, health.
+- [x] Anon identity middleware, quota counters, burst rate limits.
+- [x] Validation + duplicate hashing + ownership checks.
+- [x] `vitest-pool-workers` integration tests against local D1.
+- [ ] Deploy staging; basic load test; `EXPLAIN QUERY PLAN` on hot queries. _(needs a Cloudflare account + D1 database ids; see status log)_
 
-**Done when:** contract tests pass in both Workers runtime and local, p95 < 150 ms at 50 rps on staging, and cross-user edits are rejected.
+**Done when:** contract tests pass in both Workers runtime and local, p95 < 150 ms at 50 rps on staging, and cross-user edits are rejected. _(Contract tests and cross-user rejection pass; staging load test pending deployment.)_
 
 ### Phase 5 — Client ↔ API + community UX (5–7 d)
 
@@ -624,3 +626,11 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
   - **Submit now does something.** It saves a `pending` submission (id, language, title, segments, createdAt) to `storage.local` and the overlay switches to it immediately — verified by importing/authoring, clicking Submit, and seeing the demo line replaced by "First submitted line" plus a "Submitted · pending" badge. Newest submission wins; the default language is preferred.
   - Community publishing is still Phase 4/5: the button tooltip and toast say the caption is on this device only.
   - Verified in the built-bundle harness: 420×760 drawer, saved draft with 5 lines, `S` stamp persisted, SRT import produced 3 ready lines ("Imported 3 of 3 cues from SRT"), Esc closed the drawer and re-centered the caption, overlay padding-right `calc(4% + 240px)` at a 240 px overlap. 83 tests green; both builds green.
+- **2026-11-22 — Phase 4 complete (API + D1).**
+  - `apps/api` is a Hono Worker with D1, prepared statements only, typed service/db/middleware layers.
+  - Migrations create `users`, `captions`, `votes`, `reports`, `moderation_events`, `rate_limits`, `leaderboard`, and the OAuth tables; hot caption lookup is a partial index on `(video_id, language, score DESC, created_at)` for `published`.
+  - Endpoints: `/v1/health`, captions CRUD, vote/retract, report, `/v1/videos/:id/languages`, `/v1/me`, `/v1/me/submissions`, `/v1/leaderboard`, Worker-mediated Google OAuth start/callback/token/session, and token-protected `/v1/admin/queue|moderate|leaderboard/rebuild`.
+  - Identity: `X-Anon-Id` (uuid) or HS256 JWT; anonymous submissions are `pending`, Google users publish directly unless `looksLikeFiller` flags them.
+  - Abuse controls: atomic hourly D1 quotas (5 submit / 100 vote / 20 report / 10 edit), optional Workers Rate Limiting burst bindings, duplicate `segments_hash`, one caption per user+video+language, five reports auto-hide.
+  - 26 Workers-runtime tests (`vitest-pool-workers` + local D1) cover health, CRUD, ownership, validation, duplicates, quotas, votes, reports, moderation, leaderboard and auth. Local `wrangler dev` smoke test created a pending caption.
+  - Deploy still needs real D1 database ids + secrets (`JWT_SECRET`, `ADMIN_TOKEN`, optional Google client id/secret); see the Phase 4/6 notes in `apps/api/AGENTS.md`.
