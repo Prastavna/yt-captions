@@ -112,6 +112,27 @@ export default defineContentScript({
       const settings = overlayState.settings;
       const local = await activeSubmissionFor(videoId, settings.defaultLanguage);
 
+      // Explicit choices come first. A pick in any language beats the
+      // auto-detected default, otherwise picking Spanish while the default is
+      // English would silently render English.
+      const prefix = `${videoId}:`;
+      const preferredKeys = [
+        ...(settings.defaultLanguage === null ? [] : [`${videoId}:${settings.defaultLanguage}`]),
+        `${videoId}:*`,
+        ...Object.keys(settings.preferredCaption).filter(
+          (key) => key.startsWith(prefix) && key !== `${videoId}:*`,
+        ),
+      ];
+
+      for (const key of preferredKeys) {
+        const preferredId = settings.preferredCaption[key];
+        if (preferredId === undefined) continue;
+        const detail = await apiRequest<CaptionResponse>(
+          `/v1/captions/${encodeURIComponent(preferredId)}`,
+        );
+        if (detail.ok) return detail.data.caption.segments;
+      }
+
       let language = settings.defaultLanguage ?? local?.language ?? null;
       if (language === null) {
         const languages = await apiRequest<LanguagesResponse>(
@@ -119,18 +140,6 @@ export default defineContentScript({
         );
         if (languages.ok && languages.data.languages.length > 0) {
           language = languages.data.languages[0] ?? null;
-        }
-      }
-
-      if (language !== null) {
-        const preferredId =
-          settings.preferredCaption[`${videoId}:${language}`] ??
-          settings.preferredCaption[`${videoId}:*`];
-        if (preferredId !== undefined) {
-          const detail = await apiRequest<CaptionResponse>(
-            `/v1/captions/${encodeURIComponent(preferredId)}`,
-          );
-          if (detail.ok) return detail.data.caption.segments;
         }
       }
 

@@ -315,24 +315,29 @@ watch([videoId, language, session], () => {
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
-            <UButton
-              size="xs"
-              color="neutral"
-              :variant="item.myVote === 1 ? 'solid' : 'outline'"
-              :loading="voteBusy === item.id"
-              @click="vote(item, 1)"
+            <template v-if="!item.mine">
+              <UButton
+                size="xs"
+                color="neutral"
+                :variant="item.myVote === 1 ? 'solid' : 'outline'"
+                :loading="voteBusy === item.id"
+                @click="vote(item, 1)"
+              >
+                ▲ {{ item.upvotes }}
+              </UButton>
+              <UButton
+                size="xs"
+                color="neutral"
+                :variant="item.myVote === -1 ? 'solid' : 'outline'"
+                :loading="voteBusy === item.id"
+                @click="vote(item, -1)"
+              >
+                ▼ {{ item.downvotes }}
+              </UButton>
+            </template>
+            <span v-else class="text-muted text-xs"
+              >▲ {{ item.upvotes }} · ▼ {{ item.downvotes }}</span
             >
-              ▲ {{ item.upvotes }}
-            </UButton>
-            <UButton
-              size="xs"
-              color="neutral"
-              :variant="item.myVote === -1 ? 'solid' : 'outline'"
-              :loading="voteBusy === item.id"
-              @click="vote(item, -1)"
-            >
-              ▼ {{ item.downvotes }}
-            </UButton>
             <UButton
               v-if="isPreferred(item)"
               size="xs"
@@ -344,6 +349,7 @@ watch([videoId, language, session], () => {
             </UButton>
             <UButton v-else size="xs" variant="outline" @click="useCaption(item)">Use</UButton>
             <UButton
+              v-if="!item.mine"
               size="xs"
               color="neutral"
               variant="ghost"

@@ -33,7 +33,7 @@ const listQuerySchema = z.object({
 
 const routes = new Hono<AppEnv>();
 
-routes.get("/", async (c) => {
+routes.get("/", burst("READ_LIMITER"), async (c) => {
   const query = parseQuery(c.req.query(), listQuerySchema);
   const limit = parseLimit(query.limit, READ_LIMITS.defaultLimit, READ_LIMITS.maxLimit);
   const rows = await listCaptions(
@@ -48,7 +48,7 @@ routes.get("/", async (c) => {
   return c.json({ captions: summaries(rows, c.get("user")?.id ?? null) });
 });
 
-routes.get("/:id", async (c) => {
+routes.get("/:id", burst("READ_LIMITER"), async (c) => {
   const caption = await getCaption(c.env.DB, c.req.param("id"), c.get("user"));
   return c.json({ caption });
 });

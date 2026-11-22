@@ -244,22 +244,22 @@ shared TypeScript models — while query parameters keep the documented `videoId
 
 ### Endpoints
 
-| Method | Path                                | Auth        | Rate limit | Notes                                                                                |
-| ------ | ----------------------------------- | ----------- | ---------- | ------------------------------------------------------------------------------------ |
-| GET    | `/captions?video_id=&lang=&limit=5` | none        | 120/min/IP | Published captions, `score DESC`, default 5, max 20 (picker needs more than overlay) |
-| GET    | `/captions/:id`                     | none        | 120/min    | Full caption incl. segments                                                          |
-| POST   | `/captions`                         | anon or JWT | 5/hour     | Creates `pending` (anon) or `published` (Google)                                     |
-| PUT    | `/captions/:id`                     | owner       | 10/hour    | Owner only; edits reset reports/moderation state                                     |
-| DELETE | `/captions/:id`                     | owner       | 10/hour    | Soft delete → `removed`                                                              |
-| POST   | `/captions/:id/vote`                | anon or JWT | 100/hour   | Upsert `-1/1`, recompute counts in same batch                                        |
-| DELETE | `/captions/:id/vote`                | anon or JWT | —          | Retract vote                                                                         |
-| POST   | `/captions/:id/report`              | anon or JWT | 20/hour    | Unique per user; 5 reports → auto `hidden`                                           |
-| GET    | `/videos/:videoId/languages`        | none        | 120/min    | Languages with ≥1 published caption                                                  |
-| GET    | `/me/submissions`                   | JWT         | —          | Own captions (all statuses)                                                          |
-| GET    | `/leaderboard`                      | none        | 60/min     | Snapshot table, top 100                                                              |
-| POST   | `/auth/google/start`                | none        | 20/min     | Starts Worker-mediated OAuth                                                         |
-| POST   | `/auth/token`                       | none        | 20/min     | Exchanges one-time code + PKCE verifier → JWT                                        |
-| GET    | `/health`                           | none        | —          | Version + D1 ping                                                                    |
+| Method | Path                               | Auth        | Rate limit | Notes                                                                                |
+| ------ | ---------------------------------- | ----------- | ---------- | ------------------------------------------------------------------------------------ |
+| GET    | `/captions?videoId=&lang=&limit=5` | none        | 120/min/IP | Published captions, `score DESC`, default 5, max 20 (picker needs more than overlay) |
+| GET    | `/captions/:id`                    | none        | 120/min    | Full caption incl. segments                                                          |
+| POST   | `/captions`                        | anon or JWT | 5/hour     | Creates `pending` (anon) or `published` (Google)                                     |
+| PUT    | `/captions/:id`                    | owner       | 10/hour    | Owner only; edits reset reports/moderation state                                     |
+| DELETE | `/captions/:id`                    | owner       | 10/hour    | Soft delete → `removed`                                                              |
+| POST   | `/captions/:id/vote`               | anon or JWT | 100/hour   | Upsert `-1/1`, recompute counts in same batch                                        |
+| DELETE | `/captions/:id/vote`               | anon or JWT | —          | Retract vote                                                                         |
+| POST   | `/captions/:id/report`             | anon or JWT | 20/hour    | Unique per user; 5 reports → auto `hidden`                                           |
+| GET    | `/videos/:videoId/languages`       | none        | 120/min    | Languages with ≥1 published caption                                                  |
+| GET    | `/me/submissions`                  | JWT         | —          | Own captions (all statuses)                                                          |
+| GET    | `/leaderboard`                     | none        | 60/min     | Snapshot table, top 100                                                              |
+| POST   | `/auth/google/start`               | none        | 20/min     | Starts Worker-mediated OAuth                                                         |
+| POST   | `/auth/token`                      | none        | 20/min     | Exchanges one-time code + PKCE verifier → JWT                                        |
+| GET    | `/health`                          | none        | —          | Version + D1 ping                                                                    |
 
 Admin (behind Cloudflare Access, not public): `GET /admin/queue`, `POST /admin/moderate`.
 
@@ -267,7 +267,7 @@ Admin (behind Cloudflare Access, not public): `GET /admin/queue`, `POST /admin/m
 
 ```json
 {
-  "video_id": "dQw4w9WgXcQ",
+  "videoId": "dQw4w9WgXcQ",
   "language": "en",
   "title": "Official lyrics",
   "segments": [
@@ -466,9 +466,10 @@ Estimates are rough dev-days for one experienced dev; each phase ends in a demoa
 - [x] Anon identity middleware, quota counters, burst rate limits.
 - [x] Validation + duplicate hashing + ownership checks.
 - [x] `vitest-pool-workers` integration tests against local D1.
-- [ ] Deploy staging; basic load test; `EXPLAIN QUERY PLAN` on hot queries. _(needs a Cloudflare account + D1 database ids; see status log)_
+- [x] `EXPLAIN QUERY PLAN` on hot queries; plans covered by tests.
+- [ ] Deploy staging + basic load test. _(needs a Cloudflare account + D1 database ids)_
 
-**Done when:** contract tests pass in both Workers runtime and local, p95 < 150 ms at 50 rps on staging, and cross-user edits are rejected. _(Contract tests and cross-user rejection pass; staging load test pending deployment.)_
+**Done when:** contract tests pass in both Workers runtime and local, p95 < 150 ms at 50 rps on staging, and cross-user edits are rejected. _(Contract tests, cross-user rejection and index plans pass; staging load test pending deployment.)_
 
 ### Phase 5 — Client ↔ API + community UX (5–7 d) — ✅ built 2026-11-22
 
@@ -636,6 +637,7 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
   - Identity: `X-Anon-Id` (uuid) or HS256 JWT; anonymous submissions are `pending`, Google users publish directly unless `looksLikeFiller` flags them.
   - Abuse controls: atomic hourly D1 quotas (5 submit / 100 vote / 20 report / 10 edit), optional Workers Rate Limiting burst bindings, duplicate `segments_hash`, one caption per user+video+language, five reports auto-hide.
   - 26 Workers-runtime tests (`vitest-pool-workers` + local D1) cover health, CRUD, ownership, validation, duplicates, quotas, votes, reports, moderation, leaderboard and auth. Local `wrangler dev` smoke test created a pending caption.
+  - `EXPLAIN QUERY PLAN` is part of the test suite: the caption lookup uses `idx_caption_lookup`, user submissions use `idx_caption_user`, vote counts use `idx_votes_caption`. (29 tests after Phases 5–7.)
   - Deploy still needs real D1 database ids + secrets (`JWT_SECRET`, `ADMIN_TOKEN`, optional Google client id/secret); see the Phase 4/6 notes in `apps/api/AGENTS.md`.
 - **2026-11-22 — Phase 5 complete (client ↔ API + community UX).**
   - Background worker is the single API client: anon id / JWT headers, 8 s timeouts, retrying GETs, typed failures, a persisted 5-minute response cache, stale fallback, and cache invalidation on mutations.

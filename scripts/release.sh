@@ -21,7 +21,12 @@ pnpm -F @yt-captions/extension zip:firefox
 
 mkdir -p release
 rm -f release/*.zip release/SHA256SUMS
-cp apps/extension/.output/*"$VERSION"*.zip release/
+cp "apps/extension/.output/yt-captionsextension-$VERSION-chrome.zip" \
+  "release/yt-captions-$VERSION-chrome.zip"
+cp "apps/extension/.output/yt-captionsextension-$VERSION-firefox.zip" \
+  "release/yt-captions-$VERSION-firefox.zip"
+cp "apps/extension/.output/yt-captionsextension-$VERSION-sources.zip" \
+  "release/yt-captions-$VERSION-sources.zip"
 
 (
   cd release

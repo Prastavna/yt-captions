@@ -33,6 +33,15 @@ export async function moderateCaption(
   const updated = await setCaptionStatus(db, caption.id, TARGET[input.action], now);
   if (updated === null) throw notFound("Caption not found.");
 
+  if (input.action === "approve" || input.action === "restore") {
+    // A restored/approved caption starts with a clean report slate, otherwise
+    // the next report would immediately cross the hide threshold again.
+    await db.batch([
+      db.prepare(`DELETE FROM reports WHERE caption_id = ?`).bind(caption.id),
+      db.prepare(`UPDATE captions SET reports = 0 WHERE id = ?`).bind(caption.id),
+    ]);
+  }
+
   await recordModerationEvent(db, {
     captionId: caption.id,
     actor,

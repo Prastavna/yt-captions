@@ -3,13 +3,19 @@ import type { UserProfile } from "@yt-captions/shared";
 
 const anonIdStorage = storage.defineItem<string>("local:anonId", { fallback: "" });
 
+let pendingAnonId: Promise<string> | null = null;
+
 /** Client-generated identity, stable across reloads and devices. */
-export async function getAnonId(): Promise<string> {
-  const existing = await anonIdStorage.getValue();
-  if (existing !== "") return existing;
-  const created = crypto.randomUUID();
-  await anonIdStorage.setValue(created);
-  return created;
+export function getAnonId(): Promise<string> {
+  pendingAnonId ??= (async () => {
+    const existing = await anonIdStorage.getValue();
+    if (existing !== "") return existing;
+    const created = crypto.randomUUID();
+    await anonIdStorage.setValue(created);
+    return created;
+  })();
+
+  return pendingAnonId;
 }
 
 export interface AuthSession {

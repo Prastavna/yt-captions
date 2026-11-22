@@ -23,6 +23,7 @@ export interface Env {
   SUBMIT_LIMITER?: RateLimit;
   VOTE_LIMITER?: RateLimit;
   REPORT_LIMITER?: RateLimit;
+  READ_LIMITER?: RateLimit;
 }
 
 export interface AuthUser {

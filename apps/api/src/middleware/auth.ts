@@ -75,7 +75,9 @@ export function quota(action: string, limit: number) {
 }
 
 /** Approximate per-isolate burst limit via the Workers Rate Limiting binding. */
-export function burst(binding: "SUBMIT_LIMITER" | "VOTE_LIMITER" | "REPORT_LIMITER") {
+export function burst(
+  binding: "SUBMIT_LIMITER" | "VOTE_LIMITER" | "REPORT_LIMITER" | "READ_LIMITER",
+) {
   return createMiddleware<AppEnv>(async (c, next) => {
     const limiter = c.env[binding];
     if (limiter !== undefined) {

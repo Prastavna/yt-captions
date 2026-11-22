@@ -137,6 +137,22 @@ describe("reports and moderation", () => {
 
     const after = await json<CaptionsResponse>(await call(`/v1/captions?videoId=${videoId}`));
     expect(after.captions).toHaveLength(1);
+
+    // Restoring clears the old reports, so it takes five fresh reports again.
+    for (let index = 0; index < 4; index += 1) {
+      const response = await call(
+        `/v1/captions/${caption.id}/report`,
+        { method: "POST", body: JSON.stringify({ reason: "still wrong" }) },
+        { anon: newAnon() },
+      );
+      expect((await json<{ status: string }>(response)).status).toBe("published");
+    }
+    const finalReport = await call(
+      `/v1/captions/${caption.id}/report`,
+      { method: "POST", body: JSON.stringify({ reason: "still wrong" }) },
+      { anon: newAnon() },
+    );
+    expect((await json<{ hidden: boolean }>(finalReport)).hidden).toBe(true);
   });
 
   test("reporting twice from one identity is idempotent", async () => {

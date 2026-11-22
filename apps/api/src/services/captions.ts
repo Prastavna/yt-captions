@@ -116,6 +116,9 @@ export async function updateCaption(
       new Date().toISOString(),
     );
     if (row === null) throw notFound("Caption not found.");
+    // Editing resets the report/moderation state; old reports must not count
+    // towards the auto-hide threshold for the new content.
+    await db.prepare(`DELETE FROM reports WHERE caption_id = ?`).bind(id).run();
     return detailFor(db, id, user);
   } catch (error) {
     if (isUniqueViolation(error)) {

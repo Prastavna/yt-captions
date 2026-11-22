@@ -25,12 +25,19 @@ const { session, loading, busy, error, signIn, signOut } = useAuth();
       size="xs"
       color="neutral"
       variant="outline"
+      class="shrink-0 whitespace-nowrap"
       :loading="busy"
       @click="signOut"
     >
       {{ t("auth.signOut") }}
     </UButton>
-    <UButton v-else size="xs" :loading="busy || loading" @click="signIn">
+    <UButton
+      v-else
+      size="xs"
+      class="shrink-0 whitespace-nowrap"
+      :loading="busy || loading"
+      @click="signIn"
+    >
       {{ t("auth.signIn") }}
     </UButton>
   </div>
