@@ -7,7 +7,7 @@ export default defineConfig({
     name: "YT Captions",
     description:
       "Community captions and lyrics for YouTube. Choose, submit and customize captions.",
-    permissions: ["storage", "activeTab"],
+    permissions: ["storage", "activeTab", "identity"],
     ...(browser === "firefox"
       ? {
           browser_specific_settings: {

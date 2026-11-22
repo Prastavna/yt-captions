@@ -2,6 +2,7 @@
 const tabs = [
   { to: "/submit", label: "Submit" },
   { to: "/browse", label: "Browse" },
+  { to: "/submissions", label: "Mine" },
   { to: "/settings", label: "Settings" },
 ];
 </script>

@@ -1,12 +1,10 @@
-import type { CaptionSegment } from "@yt-captions/shared";
+import type { CaptionDetail, CaptionSegment, CaptionStatus } from "@yt-captions/shared";
 
 /**
- * A caption saved by the author. Until the API exists these live in
- * `storage.local` only, as `pending`: the author sees them, nobody else does.
- * The server will later add synced/approved states and keep the same shape.
+ * A caption the author can see locally. `synced` is false while a submission
+ * is waiting for the API (offline or transient failure); the background sync
+ * replaces it with the server copy when possible.
  */
-export type LocalSubmissionStatus = "pending";
-
 export interface LocalSubmission {
   id: string;
   videoId: string;
@@ -14,20 +12,40 @@ export interface LocalSubmission {
   title: string;
   segments: CaptionSegment[];
   createdAt: string;
-  status: LocalSubmissionStatus;
+  updatedAt: string;
+  status: CaptionStatus;
+  synced: boolean;
+  authorName: string | null;
+}
+
+export function submissionFromCaption(caption: CaptionDetail): LocalSubmission {
+  return {
+    id: caption.id,
+    videoId: caption.videoId,
+    language: caption.language,
+    title: caption.title ?? "",
+    segments: caption.segments,
+    createdAt: caption.createdAt,
+    updatedAt: caption.updatedAt,
+    status: caption.status,
+    synced: true,
+    authorName: caption.authorName,
+  };
 }
 
 /**
  * Picks the caption to render: newest first, and an exact language match wins
  * over other languages so a viewer's default language is respected. Returns
- * null when this video has no submissions at all.
+ * null when this video has no usable submissions.
  */
 export function pickSubmission(
   submissions: readonly LocalSubmission[],
   videoId: string,
   language: string | null,
 ): LocalSubmission | null {
-  const forVideo = submissions.filter((item) => item.videoId === videoId);
+  const forVideo = submissions.filter(
+    (item) => item.videoId === videoId && item.status !== "removed",
+  );
   if (forVideo.length === 0) return null;
 
   const newest = (items: LocalSubmission[]): LocalSubmission | null =>

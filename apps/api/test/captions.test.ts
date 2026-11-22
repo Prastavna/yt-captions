@@ -46,6 +46,11 @@ describe("caption authoring", () => {
 
     const stranger = await call(`/v1/captions/${caption.id}`, {}, { anon: newAnon() });
     expect(stranger.status).toBe(404);
+
+    // A different signed-in user is still not allowed to read a pending caption.
+    const googleStranger = await newGoogleActor("Stranger");
+    const signedIn = await call(`/v1/captions/${caption.id}`, {}, { token: googleStranger.token });
+    expect(signedIn.status).toBe(404);
   });
 
   test("Google authors publish directly and appear in the list", async () => {

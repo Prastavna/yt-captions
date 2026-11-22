@@ -14,7 +14,10 @@ function submission(
     title: id,
     segments: [{ start: 0, end: 1_000, text: id }],
     createdAt,
+    updatedAt: createdAt,
     status: "pending",
+    synced: true,
+    authorName: null,
   };
 }
 

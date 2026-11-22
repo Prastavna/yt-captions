@@ -2,6 +2,7 @@ import type { CaptionStatus } from "@yt-captions/shared";
 import { conflict, notFound } from "../lib/errors";
 import { getCaptionRow, setCaptionStatus, toCaptionSummary } from "../db/captions";
 import { recordModerationEvent } from "../db/moderation";
+import { recomputeAuthorReputationStatement } from "../db/votes";
 
 export type ModerationAction = "approve" | "reject" | "hide" | "restore";
 
@@ -39,6 +40,7 @@ export async function moderateCaption(
     note: input.note ?? null,
     now,
   });
+  await recomputeAuthorReputationStatement(db, caption.id).run();
 
   return toCaptionSummary(updated, null);
 }

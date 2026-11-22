@@ -470,15 +470,15 @@ Estimates are rough dev-days for one experienced dev; each phase ends in a demoa
 
 **Done when:** contract tests pass in both Workers runtime and local, p95 < 150 ms at 50 rps on staging, and cross-user edits are rejected. _(Contract tests and cross-user rejection pass; staging load test pending deployment.)_
 
-### Phase 5 — Client ↔ API + community UX (5–7 d)
+### Phase 5 — Client ↔ API + community UX (5–7 d) — ✅ built 2026-11-22
 
-- [ ] Background API client: retries, timeouts, typed errors, 5-min response cache, offline fallback.
-- [ ] Wire Browse: list, select preferred caption, vote, report; empty/error states.
-- [ ] Wire Submit: pending state for anonymous, edit and delete own submissions.
-- [ ] Submissions tab.
-- [ ] End-to-end journey in both browsers against staging.
+- [x] Background API client: retries, timeouts, typed errors, 5-min response cache, offline fallback.
+- [x] Wire Browse: list, select preferred caption, vote, report; empty/error states.
+- [x] Wire Submit: pending state for anonymous, edit and delete own submissions.
+- [x] Submissions tab.
+- [ ] End-to-end journey in both browsers against staging. _(needs a deployed Worker or `wrangler dev` + a loaded extension)_
 
-**Done when:** submit → review → published → appears for another user → vote changes ordering, all without manual DB edits.
+**Done when:** submit → review → published → appears for another user → vote changes ordering, all without manual DB edits. _(The client paths are implemented; the cross-user run needs a deployed API.)_
 
 ### Phase 6 — Accounts, moderation, leaderboard (5–7 d)
 
@@ -634,3 +634,12 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
   - Abuse controls: atomic hourly D1 quotas (5 submit / 100 vote / 20 report / 10 edit), optional Workers Rate Limiting burst bindings, duplicate `segments_hash`, one caption per user+video+language, five reports auto-hide.
   - 26 Workers-runtime tests (`vitest-pool-workers` + local D1) cover health, CRUD, ownership, validation, duplicates, quotas, votes, reports, moderation, leaderboard and auth. Local `wrangler dev` smoke test created a pending caption.
   - Deploy still needs real D1 database ids + secrets (`JWT_SECRET`, `ADMIN_TOKEN`, optional Google client id/secret); see the Phase 4/6 notes in `apps/api/AGENTS.md`.
+- **2026-11-22 — Phase 5 complete (client ↔ API + community UX).**
+  - Background worker is the single API client: anon id / JWT headers, 8 s timeouts, retrying GETs, typed failures, a persisted 5-minute response cache, stale fallback, and cache invalidation on mutations.
+  - Submit now posts to `/v1/captions`; `CAPTION_EXISTS` becomes an update of the author's existing caption. Published Google submissions say so, anonymous ones show the pending/review state. Transient failures queue a `synced: false` local copy that the background sync retries on startup or via **Sync now**.
+  - The overlay resolves: explicit per-video+language preference → the author's own pending/queued caption → the top published caption → any local copy. It re-resolves on navigation, settings changes, submission changes and sign-in.
+  - Browse lists published captions with language, line count, duration, author, score, vote state and status; supports up/down voting (click again to retract), report with a reason, use/clear a preferred caption, and edit/delete for the owner.
+  - New **Mine** tab lists all of the user's submissions with review state, opens one in the editor (saving it as the draft), deletes remote or device-only rows, and syncs queued submissions.
+  - Google sign-in via Worker-mediated PKCE + `browser.identity.launchWebAuthFlow`; optional per plan, anonymous browsing/authoring still works. Added the `identity` permission.
+  - `WXT_API_BASE_URL` overrides the placeholder Worker URL (see `apps/extension/.env.example`).
+  - 92 workspace tests + 26 Workers-runtime API tests green; Chrome MV3 and Firefox MV2 builds green. End-to-end against staging remains a deployment task.

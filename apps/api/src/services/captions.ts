@@ -22,6 +22,7 @@ import {
   updateCaptionContent,
   type CaptionRow,
 } from "../db/captions";
+import { recomputeAuthorReputationStatement } from "../db/votes";
 
 function isUniqueViolation(error: unknown): boolean {
   return error instanceof Error && /UNIQUE constraint failed/i.test(error.message);
@@ -129,6 +130,7 @@ export async function deleteCaption(db: D1Database, user: AuthUser, id: string):
   if (existing === null || existing.status === "removed") throw notFound("Caption not found.");
   if (existing.user_id !== user.id) throw forbidden();
   await softDeleteCaption(db, id, new Date().toISOString());
+  await recomputeAuthorReputationStatement(db, id).run();
 }
 
 export async function getCaption(
@@ -140,8 +142,7 @@ export async function getCaption(
   if (row === null) throw notFound("Caption not found.");
 
   const visible =
-    row.status !== "removed" &&
-    (row.status === "published" || viewer?.id === row.user_id || viewer?.kind === "google");
+    row.status !== "removed" && (row.status === "published" || viewer?.id === row.user_id);
   if (!visible) throw notFound("Caption not found.");
   return toCaptionDetail(row, viewer?.id ?? null);
 }

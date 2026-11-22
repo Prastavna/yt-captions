@@ -1,4 +1,49 @@
+import { browser } from "wxt/browser";
+import {
+  isApiRequestMessage,
+  isSignInMessage,
+  isSignOutMessage,
+  isSyncMessage,
+} from "../lib/api-messages";
+import { handleApiMessage } from "../lib/api-client";
+import { clearAuthSession } from "../lib/identity";
+import { signInWithGoogle } from "../lib/google-auth";
+import { syncPendingSubmissions } from "../lib/sync";
+
 export default defineBackground(() => {
-  // Phase 1: message router, session/anon identity, API client and response
-  // cache. Phase 2+: caption fetching driven by the content script.
+  const onMessage = async (message: unknown): Promise<unknown> => {
+    if (isApiRequestMessage(message)) return handleApiMessage(message);
+
+    if (isSignInMessage(message)) {
+      try {
+        return { ok: true, session: await signInWithGoogle() };
+      } catch (error) {
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : "Sign-in failed.",
+        };
+      }
+    }
+
+    if (isSignOutMessage(message)) {
+      await clearAuthSession();
+      return { ok: true };
+    }
+
+    if (isSyncMessage(message)) {
+      return { ok: true, ...(await syncPendingSubmissions()) };
+    }
+
+    return undefined;
+  };
+
+  browser.runtime.onMessage.addListener(onMessage);
+
+  // Retry offline submissions when the browser starts or the extension updates.
+  const sync = (): void => {
+    void syncPendingSubmissions();
+  };
+  browser.runtime.onStartup.addListener(sync);
+  browser.runtime.onInstalled.addListener(sync);
+  sync();
 });

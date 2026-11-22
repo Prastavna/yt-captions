@@ -164,7 +164,6 @@ export interface HealthResponse {
 
 export interface AuthSessionResponse {
   user: UserProfile;
-  expiresAt: string;
 }
 
 export interface AuthTokenResponse {

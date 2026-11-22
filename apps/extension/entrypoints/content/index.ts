@@ -2,13 +2,22 @@ import { defineContentScript } from "wxt/utils/define-content-script";
 import { createShadowRootUi } from "wxt/utils/content-script-ui/shadow-root";
 import { createApp, type App } from "vue";
 import { browser } from "wxt/browser";
-import { activeSegmentAt, parseSettings, type CaptionSegment } from "@yt-captions/shared";
+import {
+  activeSegmentAt,
+  parseSettings,
+  type CaptionResponse,
+  type CaptionsResponse,
+  type CaptionSegment,
+  type LanguagesResponse,
+} from "@yt-captions/shared";
 import EditorDrawer from "./EditorDrawer.vue";
 import Overlay from "./Overlay.vue";
 import "../../styles/caption.css";
 import "../../styles/editor.css";
+import { apiRequest } from "../../lib/api-client";
 import { DEMO_CAPTION, isDemoEnabled } from "../../lib/demo-caption";
 import { requestEditorAction } from "../../lib/editor-actions";
+import { watchAuth } from "../../lib/identity";
 import { setNativeCaptionsHidden } from "../../lib/native-captions";
 import { overlayState, showOverlayHint } from "../../lib/overlay-state";
 import { createPlaybackClock } from "../../lib/player";
@@ -65,8 +74,9 @@ export default defineContentScript({
     let stopClock: (() => void) | null = null;
     let demoEnabled = isDemoEnabled(location.search);
     let lastText = "";
-    /** Caption saved by the author for this video, preferred over the fixture. */
-    let submittedCaption: readonly CaptionSegment[] = [];
+    /** Currently resolved caption (community, preferred or local fallback). */
+    let captionSegments: readonly CaptionSegment[] = [];
+    let captionRequest = 0;
 
     overlayState.settings = await loadSettings();
     setNativeCaptionsHidden(overlayState.settings.hideNativeCaptions);
@@ -74,35 +84,100 @@ export default defineContentScript({
     const unwatchSettings = watchSettings((settings) => {
       overlayState.settings = settings;
       setNativeCaptionsHidden(settings.hideNativeCaptions);
-      void refreshSubmittedCaption();
+      void refreshCaption();
     });
     ctx.onInvalidated(unwatchSettings);
 
     const unwatchSubmissions = watchSubmissions(() => {
-      void refreshSubmittedCaption();
+      void refreshCaption();
     });
     ctx.onInvalidated(unwatchSubmissions);
 
-    async function refreshSubmittedCaption(): Promise<void> {
+    const unwatchAuth = watchAuth(() => {
+      void refreshCaption();
+    });
+    ctx.onInvalidated(unwatchAuth);
+
+    /**
+     * Resolution order:
+     * 1. the caption the viewer explicitly picked for this video+language,
+     * 2. the author's own queued/pending caption (so they see their submission),
+     * 3. the highest-scored published community caption,
+     * 4. any local copy (offline fallback).
+     */
+    async function resolveCaption(): Promise<readonly CaptionSegment[]> {
+      const videoId = getVideoId(location.href);
+      if (videoId === null) return [];
+
+      const settings = overlayState.settings;
+      const local = await activeSubmissionFor(videoId, settings.defaultLanguage);
+
+      let language = settings.defaultLanguage ?? local?.language ?? null;
+      if (language === null) {
+        const languages = await apiRequest<LanguagesResponse>(
+          `/v1/videos/${encodeURIComponent(videoId)}/languages`,
+        );
+        if (languages.ok && languages.data.languages.length > 0) {
+          language = languages.data.languages[0] ?? null;
+        }
+      }
+
+      if (language !== null) {
+        const preferredId =
+          settings.preferredCaption[`${videoId}:${language}`] ??
+          settings.preferredCaption[`${videoId}:*`];
+        if (preferredId !== undefined) {
+          const detail = await apiRequest<CaptionResponse>(
+            `/v1/captions/${encodeURIComponent(preferredId)}`,
+          );
+          if (detail.ok) return detail.data.caption.segments;
+        }
+      }
+
+      // The author should see what they just submitted, even while it waits
+      // in moderation (or for the API when offline).
+      if (local !== null && (!local.synced || local.status === "pending")) {
+        return local.segments;
+      }
+
+      const query = new URLSearchParams({ videoId, limit: "5" });
+      if (language !== null) query.set("lang", language);
+      const list = await apiRequest<CaptionsResponse>(`/v1/captions?${query.toString()}`);
+      const best = list.ok ? list.data.captions[0] : undefined;
+      if (best !== undefined) {
+        const detail = await apiRequest<CaptionResponse>(
+          `/v1/captions/${encodeURIComponent(best.id)}`,
+        );
+        if (detail.ok) return detail.data.caption.segments;
+      }
+
+      return local?.segments ?? [];
+    }
+
+    async function refreshCaption(): Promise<void> {
+      const request = ++captionRequest;
       const videoId = getVideoId(location.href);
       if (videoId === null) {
-        submittedCaption = [];
+        captionSegments = [];
+        lastText = "";
+        overlayState.text = "";
         return;
       }
 
-      const submission = await activeSubmissionFor(videoId, overlayState.settings.defaultLanguage);
-      // The user may have navigated while storage was being read.
-      if (getVideoId(location.href) !== videoId) return;
+      const segments = await resolveCaption();
+      // Ignore a slow response for a page we already navigated away from, or
+      // an older request that finished after a newer one.
+      if (request !== captionRequest || getVideoId(location.href) !== videoId) return;
 
-      submittedCaption = submission?.segments ?? [];
+      captionSegments = segments;
       lastText = "";
-      if (submittedCaption.length === 0) overlayState.text = "";
+      if (segments.length === 0) overlayState.text = "";
     }
 
     function renderFrame(timeSeconds: number): void {
       const caption = overlayState.settings.enabled
-        ? submittedCaption.length > 0
-          ? submittedCaption
+        ? captionSegments.length > 0
+          ? captionSegments
           : demoEnabled
             ? DEMO_CAPTION
             : null
@@ -338,7 +413,7 @@ export default defineContentScript({
       demoEnabled = isDemoEnabled(location.search);
       const videoId = getVideoId(location.href);
       if (videoId === null) {
-        submittedCaption = [];
+        captionSegments = [];
         overlayState.text = "";
         lastText = "";
         teardownOverlay();
@@ -346,7 +421,7 @@ export default defineContentScript({
         return;
       }
       if (drawer !== null && drawerVideoId !== videoId) closeDrawer();
-      void refreshSubmittedCaption();
+      void refreshCaption();
       void ensureOverlay();
     }
 

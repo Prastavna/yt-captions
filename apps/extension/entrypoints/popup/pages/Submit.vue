@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { browser } from "wxt/browser";
+import AuthCard from "../../../components/AuthCard.vue";
 import CurrentVideoCard from "../../../components/CurrentVideoCard.vue";
 import { useCurrentVideo } from "../../../composables/useCurrentVideo";
 
@@ -33,6 +34,7 @@ async function openEditor(): Promise<void> {
       <p class="text-muted text-sm">Author timed lyrics without leaving the video.</p>
     </header>
 
+    <AuthCard />
     <CurrentVideoCard :video-id="videoId" :loading="loading" />
 
     <div class="border-default space-y-3 rounded-lg border border-dashed p-4 text-center">
@@ -41,6 +43,9 @@ async function openEditor(): Promise<void> {
       </p>
       <UButton size="sm" :disabled="videoId === null" @click="openEditor"> Open editor </UButton>
       <p class="text-muted text-xs">Opens a sidebar on the video · Alt+Shift+E toggles it</p>
+      <p class="text-muted text-xs">
+        Anonymous submissions enter review; signed-in authors publish immediately.
+      </p>
       <p v-if="error !== null" class="text-error text-xs">{{ error }}</p>
     </div>
   </section>

@@ -71,7 +71,7 @@ export function recomputeAuthorReputationStatement(
          SELECT COUNT(*)
          FROM votes v
          JOIN captions c ON c.id = v.caption_id
-         WHERE c.user_id = users.id AND v.value = 1 AND c.status != 'removed'
+         WHERE c.user_id = users.id AND v.value = 1 AND c.status = 'published'
        )
        WHERE id = (SELECT user_id FROM captions WHERE id = ?)`,
     )

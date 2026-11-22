@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { isSubtitleFile, LANGUAGES, LIMITS, looksLikeFiller } from "@yt-captions/shared";
+import {
+  isSubtitleFile,
+  LANGUAGES,
+  LIMITS,
+  looksLikeFiller,
+  type CaptionStatus,
+} from "@yt-captions/shared";
 import { storage } from "wxt/utils/storage";
 import {
   buildSegments,
@@ -14,11 +20,13 @@ import {
   stampStart,
   type DraftLine,
 } from "../../lib/editor-model";
+import { ApiClientError, apiRequest } from "../../lib/api-client";
+import { isOfflineFailure, submitOrUpdateCaption } from "../../lib/caption-api";
 import { deleteDraft, loadDraft, saveDraft } from "../../lib/drafts";
 import { editorActions } from "../../lib/editor-actions";
 import { overlayState } from "../../lib/overlay-state";
 import { getCurrentTime, seekTo, togglePlayback } from "../../lib/player";
-import { saveSubmission } from "../../lib/submissions";
+import { cacheSubmission, saveSubmission } from "../../lib/submissions";
 import { importSubtitles, readSubtitleFile } from "../../lib/subtitle-import";
 
 const props = defineProps<{
@@ -46,6 +54,7 @@ const cursor = ref(0);
 const history = ref<DraftLine[][]>([]);
 const savedAt = ref<string | null>(null);
 const submittedAt = ref<string | null>(null);
+const submittedStatus = ref<CaptionStatus | null>(null);
 const submitting = ref(false);
 const loaded = ref(false);
 const message = ref<{ tone: "info" | "success" | "error"; text: string } | null>(null);
@@ -313,22 +322,55 @@ async function submit(): Promise<void> {
   submitting.value = true;
   try {
     const { segments } = buildSegments(lines.value);
-    await saveSubmission({
+    const input = {
       videoId: props.videoId,
       language: language.value,
       title: title.value.trim(),
       segments,
-    });
+    };
+
+    const { caption, updated } = await submitOrUpdateCaption(apiRequest, input);
+    await cacheSubmission(caption);
     submittedAt.value = new Date().toLocaleTimeString([], {
       hour: "2-digit",
       minute: "2-digit",
     });
-    notify(
-      "Saved on this device and showing on the video. Community publishing arrives with the API.",
-      "success",
-    );
-  } catch {
-    notify("Could not save the submission.", "error");
+    submittedStatus.value = caption.status;
+
+    if (caption.status === "published") {
+      notify(updated ? "Updated and published." : "Published. It is live for everyone.", "success");
+    } else {
+      notify(
+        updated
+          ? "Updated. It will be public after moderation."
+          : "Submitted for review. It is visible to you until approved.",
+        "success",
+      );
+    }
+  } catch (error) {
+    const code = error instanceof ApiClientError ? error.code : "UNKNOWN";
+
+    if (isOfflineFailure(code)) {
+      // Keep the authoring loop working offline; the background sync retries.
+      await saveSubmission({
+        videoId: props.videoId,
+        language: language.value,
+        title: title.value.trim(),
+        segments: buildSegments(lines.value).segments,
+      });
+      submittedAt.value = new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      submittedStatus.value = "pending";
+      notify("Saved on this device. It will sync when the server is reachable.", "info");
+    } else if (code === "RATE_LIMITED") {
+      notify("Hourly submit limit reached. Try again later.", "error");
+    } else if (code === "UNAUTHORIZED") {
+      notify("Could not identify this browser. Reload the video and try again.", "error");
+    } else {
+      notify(error instanceof Error ? error.message : "Could not submit the caption.", "error");
+    }
   } finally {
     submitting.value = false;
   }
@@ -404,9 +446,10 @@ function onWindowResize(): void {
 }
 
 watch(
-  [lines, title],
+  [lines, title, language],
   () => {
     submittedAt.value = null;
+    submittedStatus.value = null;
     scheduleSave();
   },
   { deep: true },
@@ -640,13 +683,14 @@ onBeforeUnmount(() => {
       </button>
       <div class="ytc-drawer__footer-actions">
         <span v-if="submittedAt !== null" class="ytc-submitted">
-          Submitted {{ submittedAt }} · pending
+          {{ submittedStatus === "published" ? "Published" : "Submitted" }} {{ submittedAt }} ·
+          {{ submittedStatus ?? "pending" }}
         </span>
         <button
           type="button"
           class="ytc-btn ytc-btn--primary"
           :disabled="!ready || submitting || submittedAt !== null"
-          title="Saved on this device until the community API is connected"
+          title="Submit this caption to the community"
           @click="submit"
         >
           {{ submitting ? "Saving…" : "Submit" }}
