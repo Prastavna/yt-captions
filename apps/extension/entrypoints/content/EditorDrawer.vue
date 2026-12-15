@@ -316,7 +316,8 @@ async function discard(): Promise<void> {
   notify("Draft discarded.", "success");
 }
 
-async function submit(): Promise<void> {
+async function submit(event?: MouseEvent): Promise<void> {
+  if (event !== undefined && !event.isTrusted) return;
   if (!ready.value || submitting.value) return;
 
   submitting.value = true;
@@ -377,6 +378,7 @@ async function submit(): Promise<void> {
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if (!event.isTrusted) return;
   if (event.key === "Escape") {
     event.preventDefault();
     props.requestClose();
@@ -417,6 +419,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 function onResizeStart(event: PointerEvent): void {
+  if (!event.isTrusted) return;
   resizePointer = event.pointerId;
   const handle = event.currentTarget;
   if (handle instanceof HTMLElement) {
@@ -430,13 +433,13 @@ function onResizeStart(event: PointerEvent): void {
 }
 
 function onResizeMove(event: PointerEvent): void {
-  if (resizePointer !== event.pointerId) return;
+  if (!event.isTrusted || resizePointer !== event.pointerId) return;
   width.value = clampWidth(window.innerWidth - event.clientX);
   event.preventDefault();
 }
 
 function onResizeEnd(event: PointerEvent): void {
-  if (resizePointer !== event.pointerId) return;
+  if (!event.isTrusted || resizePointer !== event.pointerId) return;
   resizePointer = null;
   void widthStorage.setValue(width.value);
 }

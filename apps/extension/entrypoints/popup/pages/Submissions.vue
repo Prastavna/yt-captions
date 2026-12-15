@@ -27,6 +27,7 @@ const error = ref<string | null>(null);
 const notice = ref<string | null>(null);
 const filter = ref<"all" | CaptionStatus>("all");
 const busy = ref<string | null>(null);
+let loadGeneration = 0;
 
 const filterItems = [
   { label: "All", value: "all" },
@@ -43,6 +44,7 @@ function statusColor(status: CaptionStatus): "success" | "warning" | "error" | "
 }
 
 async function load(): Promise<void> {
+  const generation = ++loadGeneration;
   loading.value = true;
   error.value = null;
 
@@ -50,9 +52,14 @@ async function load(): Promise<void> {
     apiRequest<{ captions: CaptionSummary[] }>("/v1/me/submissions"),
     listAllSubmissions(),
   ]);
+  if (generation !== loadGeneration) return;
 
-  if (own.ok) captions.value = own.data.captions;
-  else error.value = own.error.error;
+  if (own.ok) {
+    captions.value = own.data.captions;
+  } else {
+    captions.value = [];
+    error.value = own.error.error;
+  }
 
   localOnly.value = local.filter((item) => !item.synced);
   loading.value = false;
@@ -161,6 +168,7 @@ const visible = () =>
 
 onMounted(load);
 watch([session, videoId], () => {
+  captions.value = [];
   void load();
 });
 </script>

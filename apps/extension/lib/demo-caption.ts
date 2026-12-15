@@ -17,5 +17,6 @@ export const DEMO_CAPTION: readonly CaptionSegment[] = [
 ];
 
 export function isDemoEnabled(search: string): boolean {
+  if (!import.meta.env.DEV) return false;
   return new URLSearchParams(search).get("ytc-demo") === "1";
 }

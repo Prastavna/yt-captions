@@ -39,6 +39,7 @@ const reportId = ref<string | null>(null);
 const reportReason = ref("Inaccurate lyrics");
 const reportBusy = ref<string | null>(null);
 const actionBusy = ref<string | null>(null);
+let loadGeneration = 0;
 
 const languageItems = [
   { label: "All languages", value: "" },
@@ -87,14 +88,16 @@ function clearPreference(item: CaptionSummary): void {
   notice.value = "Back to the top-rated caption.";
 }
 
-async function loadLocalOnly(id: string): Promise<void> {
+async function loadLocalOnly(id: string, generation: number): Promise<void> {
   const all = await listAllSubmissions();
+  if (generation !== loadGeneration) return;
   localOnly.value = all.filter((item) => item.videoId === id && !item.synced);
 }
 
 async function load(): Promise<void> {
   const id = videoId.value;
   if (id === null) return;
+  const generation = ++loadGeneration;
 
   listLoading.value = true;
   error.value = null;
@@ -107,14 +110,21 @@ async function load(): Promise<void> {
     apiRequest<{ captions: CaptionSummary[] }>("/v1/me/submissions"),
     apiRequest<{ entries: LeaderboardEntry[] }>("/v1/leaderboard"),
   ]);
+  if (generation !== loadGeneration) return;
 
-  if (list.ok) captions.value = list.data.captions;
-  else error.value = list.error.error;
+  if (list.ok) {
+    captions.value = list.data.captions;
+  } else {
+    captions.value = [];
+    error.value = list.error.error;
+  }
 
   if (own.ok) mine.value = own.data.captions.filter((item) => item.videoId === id);
+  else mine.value = [];
   if (board.ok) leaderboard.value = board.data.entries.slice(0, 5);
 
-  await loadLocalOnly(id);
+  await loadLocalOnly(id, generation);
+  if (generation !== loadGeneration) return;
   listLoading.value = false;
 }
 
@@ -259,7 +269,11 @@ async function syncNow(): Promise<void> {
 }
 
 onMounted(load);
-watch([videoId, language, session], () => {
+watch([videoId, language], () => {
+  void load();
+});
+watch(session, () => {
+  mine.value = [];
   void load();
 });
 </script>

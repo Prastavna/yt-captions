@@ -30,11 +30,13 @@ function isChosen(choice: CaptionChoice): boolean {
   return Object.values(overlayState.settings.preferredCaption).includes(choice.id);
 }
 
-function choose(choice: CaptionChoice): void {
+function choose(choice: CaptionChoice, event: MouseEvent): void {
+  if (!event.isTrusted) return;
   overlayState.selectCaption?.(choice);
 }
 
-function togglePicker(): void {
+function togglePicker(event: MouseEvent): void {
+  if (!event.isTrusted) return;
   overlayState.pickerOpen = !overlayState.pickerOpen;
 }
 
@@ -45,7 +47,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 function onPointerDown(event: PointerEvent): void {
-  if (!draggable.value) return;
+  if (!event.isTrusted || !draggable.value) return;
   const caption = event.currentTarget;
   if (!(caption instanceof HTMLElement)) return;
   dragPointerId = event.pointerId;
@@ -59,7 +61,7 @@ function onPointerDown(event: PointerEvent): void {
 }
 
 function onPointerMove(event: PointerEvent): void {
-  if (dragPointerId !== event.pointerId) return;
+  if (!event.isTrusted || dragPointerId !== event.pointerId) return;
   const caption = event.currentTarget;
   if (!(caption instanceof HTMLElement)) return;
   const container = caption.parentElement;
@@ -83,7 +85,7 @@ function onPointerMove(event: PointerEvent): void {
 }
 
 function onPointerUp(event: PointerEvent): void {
-  if (dragPointerId !== event.pointerId) return;
+  if (!event.isTrusted || dragPointerId !== event.pointerId) return;
   dragPointerId = null;
 
   const caption = event.currentTarget;
@@ -118,7 +120,7 @@ function onPointerUp(event: PointerEvent): void {
         class="ytc-picker__toggle"
         :aria-expanded="overlayState.pickerOpen"
         title="Choose a caption"
-        @click.stop="togglePicker"
+        @click.stop="togglePicker($event)"
       >
         CC ▾
       </button>
@@ -131,7 +133,7 @@ function onPointerUp(event: PointerEvent): void {
           :class="{ 'is-chosen': isChosen(choice) }"
           role="option"
           :aria-selected="isChosen(choice)"
-          @click.stop="choose(choice)"
+          @click.stop="choose(choice, $event)"
         >
           <span class="ytc-picker__lang">{{ languageLabel(choice.language) }}</span>
           <span class="ytc-picker__title">{{ choice.title ?? "Untitled caption" }}</span>

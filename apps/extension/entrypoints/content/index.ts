@@ -67,6 +67,7 @@ export default defineContentScript({
     let overlayHost: HTMLElement | null = null;
     let drawer: ShadowUi | null = null;
     let drawerHost: HTMLElement | null = null;
+    let drawerShadow: ShadowRoot | null = null;
     let drawerVideoId: string | null = null;
     let openingDrawer = false;
     let mountingOverlay = false;
@@ -279,6 +280,7 @@ export default defineContentScript({
           name: "yt-captions-overlay",
           position: "overlay",
           anchor: "#movie_player",
+          mode: "closed",
           onMount(container) {
             const app = createApp(Overlay);
             app.mount(container);
@@ -328,7 +330,7 @@ export default defineContentScript({
      * caption positions move left instead of hiding under the drawer.
      */
     function updateCaptionInset(): void {
-      const dock = drawerHost?.shadowRoot?.querySelector(".ytc-drawer");
+      const dock = drawerShadow?.querySelector(".ytc-drawer");
       const player = document.querySelector<HTMLElement>("#movie_player");
       if (!(dock instanceof HTMLElement) || player === null) {
         overlayState.captionInsetRight = 0;
@@ -351,7 +353,7 @@ export default defineContentScript({
 
     function observeInset(): void {
       insetObserver?.disconnect();
-      const dock = drawerHost?.shadowRoot?.querySelector(".ytc-drawer");
+      const dock = drawerShadow?.querySelector(".ytc-drawer");
       const player = document.querySelector<HTMLElement>("#movie_player");
       if (typeof ResizeObserver === "undefined") {
         updateCaptionInset();
@@ -369,6 +371,7 @@ export default defineContentScript({
       drawer?.remove();
       drawer = null;
       drawerHost = null;
+      drawerShadow = null;
       drawerVideoId = null;
       overlayState.captionInsetRight = 0;
     }
@@ -389,6 +392,7 @@ export default defineContentScript({
           position: "overlay",
           anchor: document.body,
           isolateEvents: true,
+          mode: "closed",
           onMount(container) {
             const app = createApp(EditorDrawer, {
               videoId,
@@ -423,6 +427,7 @@ export default defineContentScript({
 
         drawer = mounted;
         drawerHost = mounted.shadowHost;
+        drawerShadow = mounted.shadow;
         drawerVideoId = videoId;
 
         // Fullscreen only paints the fullscreen element's subtree, so move the
@@ -469,6 +474,7 @@ export default defineContentScript({
     }
 
     function onKeydown(event: KeyboardEvent): void {
+      if (!event.isTrusted) return;
       const origin = event.composedPath()[0] ?? event.target;
 
       // Alt+E is Chrome's own menu shortcut on Linux/Windows, so the editor
