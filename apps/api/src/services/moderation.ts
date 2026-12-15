@@ -1,7 +1,12 @@
 import type { CaptionStatus } from "@yt-captions/shared";
 import { conflict, notFound } from "../lib/errors";
-import { getCaptionRow, setCaptionStatus, toCaptionSummary } from "../db/captions";
-import { recordModerationEvent } from "../db/moderation";
+import {
+  getCaptionRow,
+  setCaptionStatusStatement,
+  toCaptionSummary,
+  type CaptionRow,
+} from "../db/captions";
+import { recordModerationEventStatement } from "../db/moderation";
 import { recomputeAuthorReputationStatement } from "../db/votes";
 
 export type ModerationAction = "approve" | "reject" | "hide" | "restore";
@@ -30,26 +35,33 @@ export async function moderateCaption(
   }
 
   const now = new Date().toISOString();
-  const updated = await setCaptionStatus(db, caption.id, TARGET[input.action], now);
-  if (updated === null) throw notFound("Caption not found.");
-
+  const statements: D1PreparedStatement[] = [
+    setCaptionStatusStatement(db, caption.id, TARGET[input.action], now),
+  ];
   if (input.action === "approve" || input.action === "restore") {
     // A restored/approved caption starts with a clean report slate, otherwise
     // the next report would immediately cross the hide threshold again.
-    await db.batch([
+    statements.push(
       db.prepare(`DELETE FROM reports WHERE caption_id = ?`).bind(caption.id),
-      db.prepare(`UPDATE captions SET reports = 0 WHERE id = ?`).bind(caption.id),
-    ]);
+      db
+        .prepare(`UPDATE captions SET reports = 0, reports_reset_at = NULL WHERE id = ?`)
+        .bind(caption.id),
+    );
   }
+  statements.push(
+    recordModerationEventStatement(db, {
+      captionId: caption.id,
+      actor,
+      action: input.action,
+      note: input.note ?? null,
+      now,
+    }),
+    recomputeAuthorReputationStatement(db, caption.id),
+  );
+  const results = await db.batch(statements);
+  const updated = results[0]?.results?.[0] as CaptionRow | undefined;
+  if (updated === undefined) throw notFound("Caption not found.");
 
-  await recordModerationEvent(db, {
-    captionId: caption.id,
-    actor,
-    action: input.action,
-    note: input.note ?? null,
-    now,
-  });
-  await recomputeAuthorReputationStatement(db, caption.id).run();
-
-  return toCaptionSummary(updated, null);
+  const finalRow = await getCaptionRow(db, caption.id, null);
+  return toCaptionSummary(finalRow ?? updated, null);
 }

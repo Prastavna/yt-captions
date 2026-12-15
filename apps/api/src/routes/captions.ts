@@ -98,11 +98,17 @@ routes.post(
   },
 );
 
-routes.delete("/:id/vote", requireUser, async (c) => {
-  const user = c.get("user");
-  if (user === undefined) throw new Error("requireUser did not set a user");
-  return c.json(await retractVote(c.env.DB, user, c.req.param("id")));
-});
+routes.delete(
+  "/:id/vote",
+  requireUser,
+  burst("VOTE_LIMITER"),
+  quota("vote", QUOTAS.votePerHour),
+  async (c) => {
+    const user = c.get("user");
+    if (user === undefined) throw new Error("requireUser did not set a user");
+    return c.json(await retractVote(c.env.DB, user, c.req.param("id")));
+  },
+);
 
 routes.post(
   "/:id/report",

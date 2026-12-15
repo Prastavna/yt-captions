@@ -1,4 +1,4 @@
-export async function recordModerationEvent(
+export function recordModerationEventStatement(
   db: D1Database,
   input: {
     captionId: string;
@@ -7,8 +7,8 @@ export async function recordModerationEvent(
     note?: string | null;
     now: string;
   },
-): Promise<void> {
-  await db
+): D1PreparedStatement {
+  return db
     .prepare(
       `INSERT INTO moderation_events (id, caption_id, actor, action, note, created_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
@@ -20,6 +20,18 @@ export async function recordModerationEvent(
       input.action,
       input.note ?? null,
       input.now,
-    )
-    .run();
+    );
+}
+
+export async function recordModerationEvent(
+  db: D1Database,
+  input: {
+    captionId: string;
+    actor: string;
+    action: string;
+    note?: string | null;
+    now: string;
+  },
+): Promise<void> {
+  await recordModerationEventStatement(db, input).run();
 }

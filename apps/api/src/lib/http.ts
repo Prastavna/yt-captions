@@ -1,12 +1,59 @@
 import { z } from "zod";
-import { invalid } from "./errors";
+import { LIMITS } from "@yt-captions/shared";
+import { ApiError, invalid, payloadTooLarge } from "./errors";
 
-/** Parses a JSON body and turns zod failures into one readable API error. */
+/** JSON body cap: the caption payload limit plus room for the JSON envelope. */
+export const MAX_JSON_BODY_BYTES = LIMITS.maxPayloadBytes + 64 * 1024;
+
+async function readBodyLimited(request: Request, maxBytes: number): Promise<string> {
+  const body = request.body;
+  if (body === null) {
+    const text = await request.text();
+    if (new TextEncoder().encode(text).byteLength > maxBytes) throw payloadTooLarge();
+    return text;
+  }
+
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw payloadTooLarge();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/** Parses a bounded JSON body and turns zod failures into one readable API error. */
 export async function parseJson<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
+  const declared = request.headers.get("content-length");
+  if (declared !== null) {
+    const length = Number(declared);
+    if (Number.isFinite(length) && length > MAX_JSON_BODY_BYTES) throw payloadTooLarge();
+  }
+
   let body: unknown;
   try {
-    body = await request.json();
-  } catch {
+    const text = await readBodyLimited(request, MAX_JSON_BODY_BYTES);
+    body = JSON.parse(text) as unknown;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
     throw invalid("Expected a JSON body.");
   }
 

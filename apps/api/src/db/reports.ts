@@ -27,7 +27,13 @@ export async function insertReportStatement(
 
 export async function countReports(db: D1Database, captionId: string): Promise<number> {
   const row = await db
-    .prepare(`SELECT COUNT(*) AS count FROM reports WHERE caption_id = ?`)
+    .prepare(
+      `SELECT COUNT(*) AS count
+       FROM reports r
+       JOIN captions c ON c.id = r.caption_id
+       WHERE r.caption_id = ?
+         AND (c.reports_reset_at IS NULL OR r.created_at > c.reports_reset_at)`,
+    )
     .bind(captionId)
     .first<{ count: number }>();
   return row?.count ?? 0;

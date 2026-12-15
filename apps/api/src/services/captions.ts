@@ -19,7 +19,7 @@ import {
   softDeleteCaption,
   toCaptionDetail,
   toCaptionSummary,
-  updateCaptionContent,
+  updateCaptionContentStatement,
   type CaptionRow,
 } from "../db/captions";
 import { recomputeAuthorReputationStatement } from "../db/votes";
@@ -99,26 +99,34 @@ export async function updateCaption(
   const existing = await getCaptionRow(db, id, user.id);
   if (existing === null || existing.status === "removed") throw notFound("Caption not found.");
   if (existing.user_id !== user.id) throw forbidden();
+  if (existing.status === "hidden") {
+    throw conflict("This caption is hidden pending review and cannot be edited.", "CAPTION_HIDDEN");
+  }
 
   const segmentsHash = await hashSegments(input.segments);
   const status = statusFor(user, input.segments);
+  const now = new Date().toISOString();
 
   try {
-    const row = await updateCaptionContent(
-      db,
-      id,
-      input.title?.trim() ?? existing.title,
-      input.segments,
-      segmentsHash,
-      input.segments.length,
-      durationOf(input.segments),
-      status,
-      new Date().toISOString(),
-    );
-    if (row === null) throw notFound("Caption not found.");
-    // Editing resets the report/moderation state; old reports must not count
-    // towards the auto-hide threshold for the new content.
-    await db.prepare(`DELETE FROM reports WHERE caption_id = ?`).bind(id).run();
+    const results = await db.batch([
+      updateCaptionContentStatement(
+        db,
+        id,
+        existing.status,
+        input.title?.trim() ?? existing.title,
+        input.segments,
+        segmentsHash,
+        input.segments.length,
+        durationOf(input.segments),
+        status,
+        now,
+      ),
+      recomputeAuthorReputationStatement(db, id),
+    ]);
+    const updated = results[0]?.results?.[0] as CaptionRow | undefined;
+    if (updated === undefined) {
+      throw conflict("Caption state changed. Reload and try again.", "CAPTION_CHANGED");
+    }
     return detailFor(db, id, user);
   } catch (error) {
     if (isUniqueViolation(error)) {

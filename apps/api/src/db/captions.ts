@@ -19,6 +19,7 @@ export interface CaptionRow {
   downvotes: number;
   score: number;
   reports: number;
+  reports_reset_at: string | null;
   status: CaptionStatus;
   created_at: string;
   updated_at: string;
@@ -182,9 +183,10 @@ export async function insertCaption(db: D1Database, input: NewCaptionRow): Promi
   return row;
 }
 
-export async function updateCaptionContent(
+export function updateCaptionContentStatement(
   db: D1Database,
   id: string,
+  expectedStatus: CaptionStatus,
   title: string | null,
   segments: CaptionSegment[],
   segmentsHash: string,
@@ -192,17 +194,38 @@ export async function updateCaptionContent(
   durationMs: number,
   status: CaptionStatus,
   now: string,
-): Promise<CaptionRow | null> {
+): D1PreparedStatement {
   return db
     .prepare(
       `UPDATE captions SET
          title = ?, segments = ?, segments_hash = ?, line_count = ?, duration_ms = ?,
-         reports = 0, status = ?, updated_at = ?
-       WHERE id = ?
+         reports = 0, reports_reset_at = ?, status = ?, updated_at = ?
+       WHERE id = ? AND status = ?
        RETURNING *`,
     )
-    .bind(title, JSON.stringify(segments), segmentsHash, lineCount, durationMs, status, now, id)
-    .first<CaptionRow>();
+    .bind(
+      title,
+      JSON.stringify(segments),
+      segmentsHash,
+      lineCount,
+      durationMs,
+      now,
+      status,
+      now,
+      id,
+      expectedStatus,
+    );
+}
+
+export function setCaptionStatusStatement(
+  db: D1Database,
+  id: string,
+  status: CaptionStatus,
+  now: string,
+): D1PreparedStatement {
+  return db
+    .prepare(`UPDATE captions SET status = ?, updated_at = ? WHERE id = ? RETURNING *`)
+    .bind(status, now, id);
 }
 
 export async function setCaptionStatus(
@@ -211,10 +234,7 @@ export async function setCaptionStatus(
   status: CaptionStatus,
   now: string,
 ): Promise<CaptionRow | null> {
-  return db
-    .prepare(`UPDATE captions SET status = ?, updated_at = ? WHERE id = ? RETURNING *`)
-    .bind(status, now, id)
-    .first<CaptionRow>();
+  return setCaptionStatusStatement(db, id, status, now).first<CaptionRow>();
 }
 
 export async function softDeleteCaption(db: D1Database, id: string, now: string): Promise<void> {

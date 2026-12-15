@@ -103,6 +103,15 @@ describe("google sign-in", () => {
     expect(otherExtension.status).toBe(400);
   });
 
+  test("oversized JSON bodies are rejected before parsing", async () => {
+    const response = await call("/v1/auth/token", {
+      method: "POST",
+      body: JSON.stringify({ code: "x".repeat(400_000), verifier: "b".repeat(43) }),
+    });
+    expect(response.status).toBe(413);
+    expect((await json<{ code: string }>(response)).code).toBe("PAYLOAD_TOO_LARGE");
+  });
+
   test("one-time codes cannot be guessed", async () => {
     const response = await call("/v1/auth/token", {
       method: "POST",

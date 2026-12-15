@@ -20,6 +20,10 @@ export function invalid(message: string, details?: unknown): ApiError {
   return new ApiError(400, "INVALID_REQUEST", message, details);
 }
 
+export function payloadTooLarge(message = "Request body is too large."): ApiError {
+  return new ApiError(413, "PAYLOAD_TOO_LARGE", message);
+}
+
 export function unauthorized(message = "Sign-in or an anonymous id is required."): ApiError {
   return new ApiError(401, "UNAUTHORIZED", message);
 }

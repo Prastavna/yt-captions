@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { env } from "cloudflare:test";
 import type { CaptionDetail, CaptionSummary, CaptionsResponse } from "@yt-captions/shared";
 import {
   ADMIN_TOKEN,
@@ -172,6 +173,98 @@ describe("reports and moderation", () => {
       expect(response.status).toBe(200);
       expect((await json<{ reports: number }>(response)).reports).toBe(1);
     }
+  });
+
+  test("hidden captions cannot be edited back to published by their author", async () => {
+    const author = await newGoogleActor();
+    const videoId = newVideoId();
+    const { caption } = await json<{ caption: CaptionDetail }>(
+      await createCaption({ token: author.token }, captionBody(videoId)),
+    );
+    for (let index = 0; index < 5; index += 1) {
+      await call(
+        `/v1/captions/${caption.id}/report`,
+        { method: "POST", body: JSON.stringify({ reason: "wrong lyrics" }) },
+        { anon: newAnon() },
+      );
+    }
+
+    const edit = await call(
+      `/v1/captions/${caption.id}`,
+      {
+        method: "PUT",
+        body: captionBody(videoId, { segments: [{ start: 0, end: 1500, text: "New" }] }),
+      },
+      { token: author.token },
+    );
+    expect(edit.status).toBe(409);
+    expect((await json<{ code: string }>(edit)).code).toBe("CAPTION_HIDDEN");
+
+    const row = await env.DB.prepare(`SELECT status, reports FROM captions WHERE id = ?`)
+      .bind(caption.id)
+      .first<{ status: string; reports: number }>();
+    expect(row).toEqual({ status: "hidden", reports: 5 });
+  });
+
+  test("auto-hide and edit-to-pending recompute author reputation", async () => {
+    const author = await newGoogleActor();
+    const videoId = newVideoId();
+    const { caption } = await json<{ caption: CaptionDetail }>(
+      await createCaption({ token: author.token }, captionBody(videoId)),
+    );
+    await call(
+      `/v1/captions/${caption.id}/vote`,
+      { method: "POST", body: JSON.stringify({ value: 1 }) },
+      { anon: newAnon() },
+    );
+    const reputation = async () =>
+      (
+        await env.DB.prepare(`SELECT reputation FROM users WHERE id = ?`)
+          .bind(author.id)
+          .first<{ reputation: number }>()
+      )?.reputation;
+    expect(await reputation()).toBe(1);
+
+    for (let index = 0; index < 5; index += 1) {
+      await call(
+        `/v1/captions/${caption.id}/report`,
+        { method: "POST", body: JSON.stringify({ reason: "spam" }) },
+        { anon: newAnon() },
+      );
+    }
+    expect(await reputation()).toBe(0);
+
+    const second = await newGoogleActor();
+    const secondVideo = newVideoId();
+    const created = await json<{ caption: CaptionDetail }>(
+      await createCaption({ token: second.token }, captionBody(secondVideo)),
+    );
+    await call(
+      `/v1/captions/${created.caption.id}/vote`,
+      { method: "POST", body: JSON.stringify({ value: 1 }) },
+      { anon: newAnon() },
+    );
+    const reputationOf = async (id: string) =>
+      (
+        await env.DB.prepare(`SELECT reputation FROM users WHERE id = ?`)
+          .bind(id)
+          .first<{ reputation: number }>()
+      )?.reputation;
+    expect(await reputationOf(second.id)).toBe(1);
+
+    const fillerSegments = Array.from({ length: 20 }, (_, index) => ({
+      start: index * 1_000,
+      end: index * 1_000 + 900,
+      text: `line ${index % 2}`,
+    }));
+    const edited = await call(
+      `/v1/captions/${created.caption.id}`,
+      { method: "PUT", body: captionBody(secondVideo, { segments: fillerSegments }) },
+      { token: second.token },
+    );
+    expect(edited.status).toBe(200);
+    expect((await json<{ caption: CaptionDetail }>(edited)).caption.status).toBe("pending");
+    expect(await reputationOf(second.id)).toBe(0);
   });
 
   test("admin routes require a token", async () => {
