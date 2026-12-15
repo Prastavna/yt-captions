@@ -42,15 +42,74 @@ function timestampToMs(
   return totalSeconds * 1_000 + millis;
 }
 
+const KARAOKE_CHAR = /[\d:.,]/;
+const MAX_CUE_RAW_CHARS = LIMITS.maxLineChars * 4;
+export const MAX_SUBTITLE_SOURCE_CHARS = LIMITS.maxPayloadBytes;
+
+function isAsciiLetter(value: string | undefined): boolean {
+  return value !== undefined && /[a-zA-Z]/.test(value);
+}
+
+/** Removes caption markup in one linear pass without quadratic regex rescans. */
+function stripCueMarkup(raw: string): string {
+  let output = "";
+  let index = 0;
+
+  while (index < raw.length) {
+    const char = raw[index]!;
+
+    if (char === "<") {
+      const next = raw[index + 1];
+      if (isAsciiLetter(next) || (next === "/" && isAsciiLetter(raw[index + 2]))) {
+        const close = raw.indexOf(">", index + 2);
+        if (close === -1) {
+          output += raw.slice(index);
+          break;
+        }
+        output += " ";
+        index = close + 1;
+        continue;
+      }
+      if (next !== undefined && KARAOKE_CHAR.test(next)) {
+        let scan = index + 1;
+        let valid = true;
+        while (scan < raw.length && raw[scan] !== ">") {
+          if (!KARAOKE_CHAR.test(raw[scan]!)) {
+            valid = false;
+            break;
+          }
+          scan += 1;
+        }
+        if (valid && raw[scan] === ">") {
+          output += " ";
+          index = scan + 1;
+          continue;
+        }
+      }
+    } else if (char === "{" && raw[index + 1] === "\\") {
+      const close = raw.indexOf("}", index + 2);
+      if (close === -1) {
+        output += raw.slice(index);
+        break;
+      }
+      output += " ";
+      index = close + 1;
+      continue;
+    }
+
+    output += char;
+    index += 1;
+  }
+
+  return output;
+}
+
 /**
  * Flattens cue markup into plain text. Captions are rendered as single lines,
  * so line breaks inside a cue become spaces.
  */
 export function cleanCueText(raw: string): string {
-  return raw
-    .replace(/<\/?[a-zA-Z][^>]*>/g, " ") // <i>, <c.yellow>, <v Singer>, <font …>
-    .replace(/<[\d:.,]+>/g, " ") // <00:00:01.000> karaoke timestamps
-    .replace(/\{\\[^}]*\}/g, " ") // ASS overrides such as {\an8}
+  return stripCueMarkup(raw)
     .replace(/&nbsp;/gi, " ")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
@@ -71,6 +130,9 @@ export function cleanCueText(raw: string): string {
  * as the millisecond separator.
  */
 export function parseSubtitles(source: string): SubtitleParseResult {
+  if (source.length > MAX_SUBTITLE_SOURCE_CHARS) {
+    throw new Error("Subtitle source is too large.");
+  }
   const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   const format: SubtitleFormat = /^WEBVTT\b/.test(text.trimStart()) ? "vtt" : "srt";
 
@@ -105,7 +167,8 @@ export function parseSubtitles(source: string): SubtitleParseResult {
       index += 1;
     }
 
-    const cueText = cleanCueText(textLines.join(" "));
+    const rawCueText = textLines.join(" ").slice(0, MAX_CUE_RAW_CHARS);
+    const cueText = cleanCueText(rawCueText);
     if (cueText === "") {
       issues.push({ cue: cueNumber, reason: "cue has no text" });
       continue;

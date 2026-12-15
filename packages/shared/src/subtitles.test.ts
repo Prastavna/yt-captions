@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vite-plus/test";
-import { cleanCueText, isSubtitleFile, parseSubtitles } from "./subtitles";
+import {
+  cleanCueText,
+  isSubtitleFile,
+  MAX_SUBTITLE_SOURCE_CHARS,
+  parseSubtitles,
+} from "./subtitles";
 
 describe("parseSubtitles", () => {
   test("parses a BOM + CRLF SRT file with sequence numbers", () => {
@@ -83,6 +88,21 @@ describe("cleanCueText", () => {
     expect(cleanCueText("<00:00:01.000>hi")).toBe("hi");
     expect(cleanCueText("1 < 2 and 3 > 2")).toBe("1 < 2 and 3 > 2");
   });
+
+  test("handles long unmatched delimiters without quadratic rescans", () => {
+    const input = "<a".repeat(50_000);
+    expect(cleanCueText(input)).toBe(input.trim());
+  });
+});
+
+test("parseSubtitles rejects oversized sources before parsing", () => {
+  expect(() => parseSubtitles("x".repeat(MAX_SUBTITLE_SOURCE_CHARS + 1))).toThrow(/too large/);
+});
+
+test("parseSubtitles caps raw cue text before cleaning", () => {
+  const result = parseSubtitles(`00:00:01,000 --> 00:00:03,000\n${"<i>a</i>".repeat(5_000)}\n`);
+  expect(result.cues).toHaveLength(1);
+  expect(result.cues[0]!.text.length).toBeLessThanOrEqual(2_000);
 });
 
 test("isSubtitleFile only accepts srt and vtt", () => {

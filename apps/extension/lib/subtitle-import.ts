@@ -88,7 +88,15 @@ export function cuesToLines(cues: readonly SubtitleCue[]): CueConversion {
 
 /** Parses a subtitle file and prepares it to replace the current draft. */
 export function importSubtitles(source: string): SubtitleImportOutcome {
-  const parsed = parseSubtitles(source);
+  let parsed;
+  try {
+    parsed = parseSubtitles(source);
+  } catch {
+    return {
+      ok: false,
+      error: `That file is larger than the ${Math.round(LIMITS.maxPayloadBytes / 1024)} KB limit.`,
+    };
+  }
 
   if (parsed.cues.length === 0) {
     const firstIssue = parsed.issues[0];
