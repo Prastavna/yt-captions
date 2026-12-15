@@ -64,4 +64,5 @@ jobs:
             apps/extension/.output/chrome-mv3
             apps/extension/.output/firefox-mv2
             apps/extension/.output/*.zip
+          include-hidden-files: true
           if-no-files-found: error
