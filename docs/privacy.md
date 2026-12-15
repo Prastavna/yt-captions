@@ -1,6 +1,6 @@
 # Privacy policy
 
-_Last updated: 2026-11-22_
+_Last updated: 2026-12-15_
 
 YT Captions is a browser extension for viewing and contributing community
 captions on YouTube.
@@ -12,14 +12,14 @@ captions on YouTube.
 - Draft captions and the last API responses used for offline display.
 - Anonymous diagnostics (error code/message, timestamp, request path). They are
   capped at 25 entries, never uploaded, and can be cleared in Settings.
-- A randomly generated anonymous id used to attribute submissions and votes.
+- A server-issued anonymous credential used to attribute submissions and votes.
 
 ## What is sent to the server
 
 When you submit, vote, report, or load community captions:
 
 - the caption content, language, optional title, and timing;
-- your anonymous id, or your Google account id if you signed in;
+- your anonymous credential, or your Google account id if you signed in;
 - the video id and the approximate time of the request.
 
 Server logs (IP address, user agent, request path, status) are retained for 30

@@ -87,7 +87,8 @@ These were chosen deliberately; revisit only with a reason.
 
 Cron Trigger: rebuild leaderboard snapshot every 10 minutes.
 
-No server-side sessions: stateless JWT (HS256, 7 days) or `X-Anon-Id` header.
+No server-side sessions: stateless JWT (HS256, 7 days) or a signed anonymous
+credential (`X-Anon-Token`) issued by the Worker.
 
 ---
 
@@ -291,12 +292,12 @@ Validation (in `packages/shared`, used by client **and** server):
 
 ### Identity
 
-- **Anonymous**: client generates a uuid once, stored in `storage.local`, sent as `X-Anon-Id`. Server upserts an `anon` user. Spoofable by design → mitigated by moderation + quotas + burst limits.
+- **Anonymous**: the Worker issues a signed `anon` credential at `POST /v1/auth/anon` (rate-limited per IP), stored in `storage.local` and sent as `X-Anon-Token`. Quotas and burst limits are keyed by IP for anonymous callers. Client-chosen UUIDs are not accepted.
 - **Google (Phase 6)**: Worker-mediated OAuth so no client secret ships and both browsers behave the same:
-  1. Extension opens `/v1/auth/google/start?challenge=…&state=…` (PKCE, via `browser.identity.launchWebAuthFlow`).
+  1. Extension opens `/v1/auth/google/start?challenge=…&state=…` (PKCE, via `browser.identity.launchWebAuthFlow`). The redirect origin must exactly match `EXTENSION_REDIRECT_ORIGINS`.
   2. Worker redirects to Google (web client, secret held as Worker secret), handles `/callback`.
-  3. Worker verifies the Google ID token (JWKS), upserts the user, links the anon user, mints a one-time code, redirects back to the browser-specific extension callback URL.
-  4. Extension calls `POST /v1/auth/token` with code + verifier → HS256 JWT (7 days).
+  3. Worker verifies the Google ID token (JWKS), upserts the user, mints a one-time code, redirects back to the browser-specific extension callback URL.
+  4. Extension calls `POST /v1/auth/token` with code + verifier and its signed anonymous credential → HS256 JWT (7 days). The anonymous user merges into the Google account at this PKCE-bound step; merged credentials are single-use and linked accounts keep no anonymous credential.
 - JWT in `storage.local` (never `sync`). Sign-out clears it.
 
 ### Caching
@@ -666,3 +667,9 @@ CI gate on every PR: `vp check`, `vp test`, both `wxt build` targets, Worker typ
   - Store assets: generated 16/32/48/96/128 icons, listing copy and permission justifications in `store/listing.md`.
   - Release pipeline: GitHub Actions CI (format/lint/typecheck, both test suites, local D1 migrations, Worker dry-run, both builds, store ZIPs) and a tag-driven release workflow; `scripts/release.sh` writes ZIPs plus `SHA256SUMS`.
   - Still manual: real store screenshots/submission, a hosted analytics/error endpoint if wanted, and staging performance measurement.
+- **2026-12-15 — Security audit fixes.**
+  - Anonymous identity is now a server-signed credential (`POST /v1/auth/anon`, `X-Anon-Token`); client UUIDs are rejected and per-IP quotas/burst limits apply to anonymous callers.
+  - OAuth state no longer carries a client `anonId`; linking uses the signed anonymous principal at token exchange, redirect origins must match `EXTENSION_REDIRECT_ORIGINS`, the merge is single-use, linked Google rows keep no anonymous credential, and colliding votes trigger counter/reputation recompute.
+  - Moderation races are closed with conditional status/`updated_at` updates and atomic admin transitions; hidden captions cannot be edited back; report history is preserved while counts reset; reputation recomputes on edits and auto-hide; DELETE vote and auth routes are rate-limited; PKCE verifier is checked atomically before consuming a code; request bodies and API responses are size/timeout bounded; admin token comparison is constant-time.
+  - Extension: closed shadow roots and trusted-event checks for overlay/editor; stale API fallback only for network/timeout/retryable failures; demo fixture gated to dev; popup submission lists clear and ignore stale responses; subtitle parsing is linear and size-limited.
+  - CI/release: actions pinned to commit SHAs, least-privilege permissions, release provenance attestations, Dependabot for actions.
