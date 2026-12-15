@@ -5,5 +5,8 @@ ADMIN_TOKEN=replace-with-an-admin-token
 
 # Optional Google OAuth. Authorised redirect URI:
 #   http://localhost:8787/v1/auth/google/callback
+# Exact extension callback origins (comma-separated), for example the
+# browser.identity.getRedirectURL() origin of the released extension.
+EXTENSION_REDIRECT_ORIGINS=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=

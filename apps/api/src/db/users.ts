@@ -1,5 +1,6 @@
 import type { UserKind, UserProfile } from "@yt-captions/shared";
 import type { AuthUser } from "../types";
+import { recomputeAuthorReputationStatement, recomputeVotesStatement } from "./votes";
 
 export interface UserRow {
   id: string;
@@ -41,6 +42,28 @@ export async function getUserById(db: D1Database, id: string): Promise<UserRow |
   return findUserById(db, id);
 }
 
+/** Creates a server-owned anonymous user and returns it. */
+export async function createAnonUser(
+  db: D1Database,
+  now = new Date().toISOString(),
+): Promise<UserRow> {
+  const row = await db
+    .prepare(
+      `INSERT INTO users (id, kind, anon_id, created_at)
+       VALUES (?, 'anon', ?, ?)
+       RETURNING ${COLUMNS}`,
+    )
+    .bind(crypto.randomUUID(), crypto.randomUUID(), now)
+    .first<UserRow>();
+
+  if (row === null) throw new Error("could not create anonymous user");
+  return row;
+}
+
+/**
+ * Test/import helper for a known anonymous seed. Never returns a Google row
+ * and never retargets an existing credential.
+ */
 export async function getOrCreateAnonUser(
   db: D1Database,
   anonId: string,
@@ -51,6 +74,7 @@ export async function getOrCreateAnonUser(
       `INSERT INTO users (id, kind, anon_id, created_at)
        VALUES (?, 'anon', ?, ?)
        ON CONFLICT(anon_id) DO UPDATE SET anon_id = excluded.anon_id
+       WHERE users.kind = 'anon'
        RETURNING ${COLUMNS}`,
     )
     .bind(crypto.randomUUID(), anonId, now)
@@ -58,6 +82,20 @@ export async function getOrCreateAnonUser(
 
   if (row === null) throw new Error("could not create anonymous user");
   return row;
+}
+
+function recomputeUserReputationStatement(db: D1Database, userId: string): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE users SET reputation = (
+         SELECT COUNT(*)
+         FROM votes v
+         JOIN captions c ON c.id = v.caption_id
+         WHERE c.user_id = ? AND v.value = 1 AND c.status = 'published'
+       )
+       WHERE id = ?`,
+    )
+    .bind(userId, userId);
 }
 
 export async function getOrCreateGoogleUser(
@@ -83,40 +121,38 @@ export async function getOrCreateGoogleUser(
 }
 
 /**
- * Links an anonymous identity to a Google account. When both users already
- * exist their content is merged into the oldest account so canonical ids stay
- * stable. Returns the surviving user.
+ * Links a server-owned anonymous user to a Google account. The source must be
+ * an unlinked anonymous row: a linked Google row or a previously merged row
+ * (anon_id cleared) is never a merge source or target. Returns the surviving
+ * Google user.
  */
 export async function mergeAnonIntoGoogle(
   db: D1Database,
-  anonId: string,
+  anonUserId: string,
   googleUser: UserRow,
 ): Promise<UserRow> {
   const anon = await db
-    .prepare(`SELECT ${COLUMNS} FROM users WHERE anon_id = ?`)
-    .bind(anonId)
+    .prepare(
+      `SELECT ${COLUMNS} FROM users
+       WHERE id = ? AND kind = 'anon' AND google_id IS NULL AND anon_id IS NOT NULL`,
+    )
+    .bind(anonUserId)
     .first<UserRow>();
 
-  if (anon === null || anon.id === googleUser.id) {
-    if (anon !== null && anon.id === googleUser.id) return googleUser;
-    // Adopt the anonymous id so the extension keeps its history.
-    const adopted = await db
-      .prepare(
-        `UPDATE users SET anon_id = COALESCE(anon_id, ?), kind = 'google'
-         WHERE id = ? AND (anon_id IS NULL OR anon_id = ?)
-         RETURNING ${COLUMNS}`,
-      )
-      .bind(anonId, googleUser.id, anonId)
-      .first<UserRow>();
-    return adopted ?? googleUser;
-  }
+  if (anon === null || anon.id === googleUser.id) return googleUser;
 
-  // Move content from the anonymous user to the Google user. Votes/reports
-  // that collide with the Google account are dropped first (the account's
-  // existing state wins). Captions have UNIQUE(user_id, video_id, language), so
-  // a colliding caption stays on the anon row; the anon user is only deleted
-  // when nothing is left to lose.
-  await db.batch([
+  // Captions that collide with the Google account's own caption stay on the
+  // source row; votes/reports that collide are dropped (the account's existing
+  // state wins) and the counts they affected must be recomputed.
+  const collidingVotes = await db
+    .prepare(
+      `SELECT caption_id FROM votes
+       WHERE user_id = ? AND caption_id IN (SELECT caption_id FROM votes WHERE user_id = ?)`,
+    )
+    .bind(anon.id, googleUser.id)
+    .all<{ caption_id: string }>();
+
+  const statements: D1PreparedStatement[] = [
     db
       .prepare(
         `DELETE FROM votes
@@ -138,10 +174,22 @@ export async function mergeAnonIntoGoogle(
     db
       .prepare(`UPDATE OR IGNORE reports SET user_id = ? WHERE user_id = ?`)
       .bind(googleUser.id, anon.id),
-    db
-      .prepare(`UPDATE users SET reputation = reputation + ? WHERE id = ?`)
-      .bind(anon.reputation, googleUser.id),
-  ]);
+  ];
+
+  for (const { caption_id: captionId } of collidingVotes.results) {
+    statements.push(recomputeVotesStatement(db, captionId));
+    statements.push(recomputeAuthorReputationStatement(db, captionId));
+  }
+
+  // Make the merge single-use: the source loses its credential and reputation,
+  // and the Google row never keeps an anon_id.
+  statements.push(
+    db.prepare(`UPDATE users SET anon_id = NULL, reputation = 0 WHERE id = ?`).bind(anon.id),
+    db.prepare(`UPDATE users SET anon_id = NULL WHERE id = ?`).bind(googleUser.id),
+    recomputeUserReputationStatement(db, googleUser.id),
+  );
+
+  await db.batch(statements);
 
   const remaining = await db
     .prepare(
@@ -159,10 +207,6 @@ export async function mergeAnonIntoGoogle(
     (remaining?.reports ?? 0) === 0
   ) {
     await db.prepare(`DELETE FROM users WHERE id = ?`).bind(anon.id).run();
-    await db
-      .prepare(`UPDATE users SET anon_id = ? WHERE id = ? AND anon_id IS NULL`)
-      .bind(anonId, googleUser.id)
-      .run();
   }
 
   const merged = await findUserById(db, googleUser.id);

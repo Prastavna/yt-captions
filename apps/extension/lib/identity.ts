@@ -1,21 +1,61 @@
 import { storage } from "wxt/utils/storage";
-import type { UserProfile } from "@yt-captions/shared";
+import type { AuthTokenResponse, UserProfile } from "@yt-captions/shared";
+import { apiUrl } from "./api-config";
 
-const anonIdStorage = storage.defineItem<string>("local:anonId", { fallback: "" });
+const anonCredentialStorage = storage.defineItem<AnonCredential | null>("local:anonCredential", {
+  fallback: null,
+});
 
-let pendingAnonId: Promise<string> | null = null;
+/** Server-signed anonymous credential, stable across reloads. */
+export interface AnonCredential {
+  token: string;
+  expiresAt: string;
+  userId: string;
+}
 
-/** Client-generated identity, stable across reloads and devices. */
-export function getAnonId(): Promise<string> {
-  pendingAnonId ??= (async () => {
-    const existing = await anonIdStorage.getValue();
-    if (existing !== "") return existing;
-    const created = crypto.randomUUID();
-    await anonIdStorage.setValue(created);
-    return created;
+let pendingAnon: Promise<AnonCredential | null> | null = null;
+
+export async function getAnonCredential(): Promise<AnonCredential | null> {
+  const credential = await anonCredentialStorage.getValue();
+  if (credential === null) return null;
+  if (Date.parse(credential.expiresAt) <= Date.now()) {
+    await anonCredentialStorage.setValue(null);
+    return null;
+  }
+  return credential;
+}
+
+export async function ensureAnonCredential(): Promise<AnonCredential | null> {
+  const existing = await getAnonCredential();
+  if (existing !== null) return existing;
+
+  pendingAnon ??= (async () => {
+    try {
+      const response = await fetch(apiUrl("/v1/auth/anon"), {
+        method: "POST",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) return null;
+      const data = (await response.json()) as AuthTokenResponse;
+      const credential: AnonCredential = {
+        token: data.token,
+        expiresAt: data.expiresAt,
+        userId: data.user.id,
+      };
+      await anonCredentialStorage.setValue(credential);
+      return credential;
+    } catch {
+      return null;
+    } finally {
+      pendingAnon = null;
+    }
   })();
 
-  return pendingAnonId;
+  return pendingAnon;
+}
+
+export async function clearAnonCredential(): Promise<void> {
+  await anonCredentialStorage.setValue(null);
 }
 
 export interface AuthSession {

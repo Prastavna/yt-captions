@@ -40,6 +40,16 @@
       "namespace_id": "1004",
       "simple": { "limit": 120, "period": 60 },
     },
+    {
+      "name": "AUTH_LIMITER",
+      "namespace_id": "1005",
+      "simple": { "limit": 20, "period": 60 },
+    },
+    {
+      "name": "ANON_LIMITER",
+      "namespace_id": "1006",
+      "simple": { "limit": 10, "period": 60 },
+    },
   ],
   "triggers": {
     "crons": ["*/10 * * * *"],
@@ -73,6 +83,16 @@
           "name": "READ_LIMITER",
           "namespace_id": "1004",
           "simple": { "limit": 120, "period": 60 },
+        },
+        {
+          "name": "AUTH_LIMITER",
+          "namespace_id": "1005",
+          "simple": { "limit": 20, "period": 60 },
+        },
+        {
+          "name": "ANON_LIMITER",
+          "namespace_id": "1006",
+          "simple": { "limit": 10, "period": 60 },
         },
       ],
       "d1_databases": [
@@ -112,6 +132,16 @@
           "name": "READ_LIMITER",
           "namespace_id": "1004",
           "simple": { "limit": 120, "period": 60 },
+        },
+        {
+          "name": "AUTH_LIMITER",
+          "namespace_id": "1005",
+          "simple": { "limit": 20, "period": 60 },
+        },
+        {
+          "name": "ANON_LIMITER",
+          "namespace_id": "1006",
+          "simple": { "limit": 10, "period": 60 },
         },
       ],
       "d1_databases": [

@@ -24,8 +24,8 @@ export type CaptionStatus = (typeof CAPTION_STATUSES)[number];
 export const USER_KINDS = ["anon", "google"] as const;
 export type UserKind = (typeof USER_KINDS)[number];
 
-/** Anonymous identity header. The value is a client-generated uuid. */
-export const ANON_ID_HEADER = "X-Anon-Id";
+/** Header carrying the server-signed anonymous credential. */
+export const ANON_TOKEN_HEADER = "X-Anon-Token";
 
 /** Reports needed before a caption is hidden automatically. */
 export const REPORT_HIDE_THRESHOLD = 5;
@@ -35,6 +35,8 @@ export const QUOTAS = {
   editPerHour: 10,
   votePerHour: 100,
   reportPerHour: 20,
+  authPerHour: 100,
+  anonCreatePerHour: 10,
 } as const;
 
 export const READ_LIMITS = {
@@ -45,7 +47,6 @@ export const READ_LIMITS = {
 
 export const reportReasonSchema = z.string().trim().min(3).max(500);
 export const voteValueSchema = z.union([z.literal(-1), z.literal(1)]);
-export const anonIdSchema = z.uuid();
 
 export const createCaptionSchema = captionCoreSchema
   .extend({

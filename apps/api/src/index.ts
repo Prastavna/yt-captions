@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { HTTPException } from "hono/http-exception";
-import { ANON_ID_HEADER } from "@yt-captions/shared";
+import { ANON_TOKEN_HEADER } from "@yt-captions/shared";
 import type { Env } from "./types";
 import { ApiError, errorBody } from "./lib/errors";
 import { identify } from "./middleware/auth";
@@ -25,7 +25,7 @@ app.use(
   cors({
     origin: "*",
     allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowHeaders: ["Content-Type", "Authorization", ANON_ID_HEADER],
+    allowHeaders: ["Content-Type", "Authorization", ANON_TOKEN_HEADER],
     exposeHeaders: ["X-RateLimit-Limit", "X-RateLimit-Remaining"],
     maxAge: 86_400,
   }),

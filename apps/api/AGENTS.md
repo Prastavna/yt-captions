@@ -49,8 +49,10 @@ wrangler d1 migrations apply yt-captions-staging --env staging --remote
 2. `wrangler secret put JWT_SECRET --env staging` (32+ random bytes) and the same
    for `production`. Sign-in is disabled without it.
 3. Optional Google OAuth: create a Web application client, add
-   `https://<worker>/v1/auth/google/callback` as a redirect URI, then set
-   `GOOGLE_CLIENT_ID` (var) and `GOOGLE_CLIENT_SECRET` (secret).
+   `https://<worker>/v1/auth/google/callback` as a redirect URI, set
+   `EXTENSION_REDIRECT_ORIGINS` (var) to the exact comma-separated extension
+   callback origins, then set `GOOGLE_CLIENT_ID` (var) and
+   `GOOGLE_CLIENT_SECRET` (secret).
 4. `wrangler secret put ADMIN_TOKEN --env staging` for the moderation routes.
    In production put the Worker behind Cloudflare Access as an extra layer;
    the admin routes themselves require `X-Admin-Token: <ADMIN_TOKEN>`.

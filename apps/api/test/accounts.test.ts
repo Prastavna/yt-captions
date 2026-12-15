@@ -31,7 +31,7 @@ describe("anonymous to Google merge", () => {
     });
     await applyVote(env.DB, toAuthUser(anon), target.id, 1);
 
-    const merged = await mergeAnonIntoGoogle(env.DB, anon.anon_id ?? "", google);
+    const merged = await mergeAnonIntoGoogle(env.DB, anon.id, google);
 
     expect(merged.id).toBe(google.id);
     expect(await findUserById(env.DB, anon.id)).toBeNull();
@@ -49,6 +49,6 @@ describe("anonymous to Google merge", () => {
     const adopted = await env.DB.prepare(`SELECT anon_id FROM users WHERE id = ?`)
       .bind(google.id)
       .first<{ anon_id: string | null }>();
-    expect(adopted?.anon_id).toBe(anon.anon_id);
+    expect(adopted?.anon_id).toBeNull();
   });
 });

@@ -70,15 +70,16 @@ export async function insertAuthCode(db: D1Database, row: AuthCodeRow): Promise<
 export async function consumeAuthCode(
   db: D1Database,
   codeHash: string,
+  challenge: string,
   now: string,
 ): Promise<AuthCodeRow | null> {
   return db
     .prepare(
       `UPDATE auth_codes SET used_at = ?
-       WHERE code_hash = ? AND used_at IS NULL AND expires_at > ?
+       WHERE code_hash = ? AND challenge = ? AND used_at IS NULL AND expires_at > ?
        RETURNING *`,
     )
-    .bind(now, codeHash, now)
+    .bind(now, codeHash, challenge, now)
     .first<AuthCodeRow>();
 }
 

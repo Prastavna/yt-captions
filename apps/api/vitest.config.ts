@@ -15,6 +15,7 @@ export default defineConfig(async () => {
             JWT_SECRET: "test-secret-that-is-long-enough",
             ADMIN_TOKEN: "test-admin-token",
             GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
+            EXTENSION_REDIRECT_ORIGINS: "https://abcdef.chromiumapp.org",
             ENVIRONMENT: "development",
             PUBLIC_APP_NAME: "YT Captions",
           },

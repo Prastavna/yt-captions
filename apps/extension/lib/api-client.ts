@@ -1,8 +1,13 @@
 import { browser } from "wxt/browser";
-import type { ApiResult } from "@yt-captions/shared";
+import { ANON_TOKEN_HEADER, type ApiResult } from "@yt-captions/shared";
 import { apiUrl } from "./api-config";
 import { requestApi } from "./api-core";
-import { clearAuthSession, getAnonId, getAuthSession } from "./identity";
+import {
+  clearAnonCredential,
+  clearAuthSession,
+  ensureAnonCredential,
+  getAuthSession,
+} from "./identity";
 import { logError } from "./error-log";
 import type { ApiMethod, ApiRequestMessage } from "./api-messages";
 
@@ -12,9 +17,10 @@ export async function handleApiMessage(message: ApiRequestMessage): Promise<ApiR
     return { ok: false, error: { code: "BAD_PATH", error: "Only /v1 API paths are allowed." } };
   }
 
-  const [anonId, session] = await Promise.all([getAnonId(), getAuthSession()]);
+  const [anonCredential, session] = await Promise.all([ensureAnonCredential(), getAuthSession()]);
   const method = (message.method ?? "GET").toUpperCase() as ApiMethod;
-  const headers = new Headers({ Accept: "application/json", "X-Anon-Id": anonId });
+  const headers = new Headers({ Accept: "application/json" });
+  if (anonCredential !== null) headers.set(ANON_TOKEN_HEADER, anonCredential.token);
   if (session !== null) headers.set("Authorization", `Bearer ${session.token}`);
   if (message.body !== undefined) headers.set("Content-Type", "application/json");
 
@@ -22,14 +28,18 @@ export async function handleApiMessage(message: ApiRequestMessage): Promise<ApiR
     method,
     headers,
     body: message.body === undefined ? undefined : JSON.stringify(message.body),
-    cacheKey: method === "GET" ? `${session?.user.id ?? anonId}:${message.path}` : undefined,
+    cacheKey:
+      method === "GET"
+        ? `${session?.user.id ?? anonCredential?.userId ?? "anon"}:${message.path}`
+        : undefined,
   });
 
   if (
     !result.ok &&
     (result.error.code === "INVALID_TOKEN" || result.error.code === "TOKEN_EXPIRED")
   ) {
-    await clearAuthSession();
+    if (session !== null) await clearAuthSession();
+    else await clearAnonCredential();
   }
   if (!result.ok && result.error.code !== "NOT_FOUND") {
     await logError(result.error.code, result.error.error, message.path);

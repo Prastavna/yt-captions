@@ -33,9 +33,32 @@ describe("session tokens", () => {
     expect((await json<{ code: string }>(response)).code).toBe("TOKEN_EXPIRED");
   });
 
-  test("malformed anonymous ids are rejected", async () => {
-    const response = await call("/v1/me", {}, { anon: "not-a-uuid" });
-    expect(response.status).toBe(400);
+  test("malformed anonymous credentials are rejected", async () => {
+    const response = await call("/v1/me", {
+      headers: { "X-Anon-Token": "not-a-signed-token" },
+    });
+    expect(response.status).toBe(401);
+  });
+
+  test("raw client-chosen anonymous ids do not authenticate", async () => {
+    const response = await call("/v1/me", {
+      headers: { "X-Anon-Id": newAnon() },
+    });
+    expect(response.status).toBe(401);
+  });
+
+  test("the anonymous endpoint issues a signed credential", async () => {
+    const response = await call("/v1/auth/anon", { method: "POST" });
+    expect(response.status).toBe(200);
+    const body = await json<{ token: string; user: UserProfile }>(response);
+    expect(body.user.kind).toBe("anon");
+    expect(body.token.split(".")).toHaveLength(3);
+
+    const me = await call("/v1/me", {
+      headers: { "X-Anon-Token": body.token },
+    });
+    expect(me.status).toBe(200);
+    expect((await json<{ user: UserProfile }>(me)).user.id).toBe(body.user.id);
   });
 
   test("anonymous users get a stable profile", async () => {
@@ -62,7 +85,7 @@ describe("google sign-in", () => {
     expect(location.searchParams.get("state")).toBe("abcdefgh12345678");
   });
 
-  test("only extension callback URLs are accepted", async () => {
+  test("only configured extension callback origins are accepted", async () => {
     const response = await call(
       `/v1/auth/google/start?challenge=${CHALLENGE}&state=abcdefgh12345678&redirect=${encodeURIComponent(
         "https://evil.example.com/callback",
@@ -70,6 +93,14 @@ describe("google sign-in", () => {
       { redirect: "manual" },
     );
     expect(response.status).toBe(400);
+
+    const otherExtension = await call(
+      `/v1/auth/google/start?challenge=${CHALLENGE}&state=abcdefgh12345678&redirect=${encodeURIComponent(
+        "https://attacker.chromiumapp.org/callback",
+      )}`,
+      { redirect: "manual" },
+    );
+    expect(otherExtension.status).toBe(400);
   });
 
   test("one-time codes cannot be guessed", async () => {

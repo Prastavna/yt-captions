@@ -5,6 +5,7 @@ import { base64UrlDecode, randomToken, sha256Base64Url, sha256Hex } from "../lib
 import { jwtSecret, signJwt } from "../lib/jwt";
 import { consumeAuthCode, consumeOAuthState, insertAuthCode, insertOAuthState } from "../db/oauth";
 import {
+  createAnonUser,
   findUserById,
   getOrCreateGoogleUser,
   mergeAnonIntoGoogle,
@@ -112,7 +113,7 @@ async function verifyGoogleIdToken(idToken: string, clientId: string): Promise<G
   return payload;
 }
 
-function extensionRedirect(value: string, environment: string | undefined): string {
+function extensionRedirect(value: string, env: Env): string {
   let url: URL;
   try {
     url = new URL(value);
@@ -120,16 +121,27 @@ function extensionRedirect(value: string, environment: string | undefined): stri
     throw invalid("Invalid extension redirect URL.");
   }
 
-  const allowedHosts = [".chromiumapp.org", ".extensions.allizom.org"];
-  const isExtensionHost = allowedHosts.some((suffix) => url.hostname.endsWith(suffix));
   const isLocalDev =
-    (environment === "development" || environment === undefined) &&
+    (env.ENVIRONMENT === "development" || env.ENVIRONMENT === undefined) &&
     (url.hostname === "localhost" || url.hostname === "127.0.0.1");
   if (url.protocol !== "https:" && !isLocalDev) {
     throw invalid("Invalid extension redirect URL.");
   }
-  if (!isExtensionHost && !isLocalDev) {
-    throw invalid("Only extension callback URLs are allowed.");
+
+  const configured = (env.EXTENSION_REDIRECT_ORIGINS ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== "")
+    .map((entry) => {
+      try {
+        return new URL(entry).origin;
+      } catch {
+        return "";
+      }
+    });
+  const exactConfigured = configured.includes(url.origin);
+  if (!exactConfigured && !(isLocalDev && url.protocol === "http:")) {
+    throw invalid("Only configured extension callback URLs are allowed.");
   }
   return url.toString();
 }
@@ -142,7 +154,6 @@ export interface StartAuthInput {
   challenge: string;
   state: string;
   redirect: string;
-  anonId?: string;
 }
 
 export async function startGoogleAuth(
@@ -156,7 +167,7 @@ export async function startGoogleAuth(
   if (!/^[A-Za-z0-9_-]{20,128}$/.test(input.challenge)) throw invalid("Invalid PKCE challenge.");
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(input.state)) throw invalid("Invalid OAuth state.");
 
-  const redirect = extensionRedirect(input.redirect, env.ENVIRONMENT);
+  const redirect = extensionRedirect(input.redirect, env);
   const verifier = randomToken(48);
   const googleChallenge = await sha256Base64Url(verifier);
   const now = Date.now();
@@ -166,7 +177,7 @@ export async function startGoogleAuth(
     challenge: input.challenge,
     verifier,
     redirect_uri: redirect,
-    anon_id: input.anonId ?? null,
+    anon_id: null,
     created_at: new Date(now).toISOString(),
     expires_at: new Date(now + STATE_TTL_MS).toISOString(),
   });
@@ -220,15 +231,11 @@ export async function finishGoogleAuth(
   if (tokens.id_token === undefined) throw unauthorized("Google returned no identity token.");
 
   const identity = await verifyGoogleIdToken(tokens.id_token, env.GOOGLE_CLIENT_ID);
-  const googleUser = await getOrCreateGoogleUser(
+  const user = await getOrCreateGoogleUser(
     env.DB,
     identity.sub,
     identity.name ?? identity.email ?? null,
   );
-  const user =
-    pending.anon_id === null
-      ? googleUser
-      : await mergeAnonIntoGoogle(env.DB, pending.anon_id, googleUser);
 
   const oneTimeCode = randomToken(32);
   const codeHash = await sha256Hex(oneTimeCode);
@@ -249,18 +256,21 @@ export async function finishGoogleAuth(
 export async function exchangeAuthCode(
   env: Env,
   input: { code: string; verifier: string },
+  anonUserId?: string,
 ): Promise<AuthTokenResponse> {
   const secret = jwtSecret(env.JWT_SECRET);
   const now = new Date().toISOString();
   const codeHash = await sha256Hex(input.code);
-  const row = await consumeAuthCode(env.DB, codeHash, now);
+  const challenge = await sha256Base64Url(input.verifier);
+  const row = await consumeAuthCode(env.DB, codeHash, challenge, now);
   if (row === null) throw unauthorized("This sign-in code is invalid or expired.");
 
-  const challenge = await sha256Base64Url(input.verifier);
-  if (challenge !== row.challenge) throw unauthorized("Sign-in verification failed.");
-
-  const user = await findUserById(env.DB, row.user_id);
+  let user = await findUserById(env.DB, row.user_id);
   if (user === null) throw new ApiError(401, "UNAUTHORIZED", "Unknown account.");
+
+  if (user.kind === "google" && anonUserId !== undefined && anonUserId !== user.id) {
+    user = await mergeAnonIntoGoogle(env.DB, anonUserId, user);
+  }
 
   const ttl = Number(env.JWT_TTL_SECONDS ?? 7 * 24 * 60 * 60);
   const { token, expiresAt } = await signJwt(
@@ -269,5 +279,18 @@ export async function exchangeAuthCode(
     Number.isFinite(ttl) && ttl > 0 ? ttl : 7 * 24 * 60 * 60,
   );
 
+  return { token, expiresAt, user: toUserProfile(user) };
+}
+
+/** Issues a server-signed anonymous credential backed by a new user row. */
+export async function createAnonymousSession(env: Env): Promise<AuthTokenResponse> {
+  const secret = jwtSecret(env.JWT_SECRET);
+  const user = await createAnonUser(env.DB);
+  const ttl = Number(env.ANON_TTL_SECONDS ?? 365 * 24 * 60 * 60);
+  const { token, expiresAt } = await signJwt(
+    { sub: user.id, kind: "anon" },
+    secret,
+    Number.isFinite(ttl) && ttl > 0 ? ttl : 365 * 24 * 60 * 60,
+  );
   return { token, expiresAt, user: toUserProfile(user) };
 }

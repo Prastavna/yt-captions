@@ -1,7 +1,7 @@
 import { env, SELF } from "cloudflare:test";
-import type { CaptionSegment } from "@yt-captions/shared";
+import { ANON_TOKEN_HEADER, type CaptionSegment } from "@yt-captions/shared";
 import { signJwt } from "../src/lib/jwt";
-import { getOrCreateGoogleUser } from "../src/db/users";
+import { getOrCreateAnonUser, getOrCreateGoogleUser } from "../src/db/users";
 
 export const BASE = "https://api.test";
 export const ADMIN_TOKEN = "test-admin-token";
@@ -21,9 +21,26 @@ export async function call(
   if (init.body !== undefined && !headers.has("content-type")) {
     headers.set("content-type", "application/json");
   }
-  if (actor.anon !== undefined) headers.set("X-Anon-Id", actor.anon);
+  if (actor.anon !== undefined) {
+    const user = await getOrCreateAnonUser(env.DB, actor.anon);
+    const { token } = await signJwt(
+      { sub: user.id, kind: "anon" },
+      env.JWT_SECRET ?? "test-secret-that-is-long-enough",
+      3_600,
+    );
+    headers.set(ANON_TOKEN_HEADER, token);
+  }
   if (actor.token !== undefined) headers.set("Authorization", `Bearer ${actor.token}`);
   if (actor.admin !== undefined) headers.set("X-Admin-Token", actor.admin);
+  if (!headers.has("cf-connecting-ip")) {
+    const ip =
+      actor.anon !== undefined
+        ? `anon-${actor.anon}`
+        : actor.token !== undefined
+          ? `user-${actor.token.slice(-16)}`
+          : `call-${crypto.randomUUID()}`;
+    headers.set("cf-connecting-ip", ip);
+  }
 
   return SELF.fetch(`${BASE}${path}`, { ...init, headers });
 }

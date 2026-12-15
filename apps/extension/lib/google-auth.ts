@@ -1,9 +1,8 @@
 import { browser } from "wxt/browser";
 import type { AuthTokenResponse } from "@yt-captions/shared";
 import { apiUrl } from "./api-config";
-import { requestApi } from "./api-core";
-import { getAnonId, setAuthSession, type AuthSession } from "./identity";
-import { ApiClientError } from "./api-client";
+import { apiRequest, ApiClientError } from "./api-client";
+import { setAuthSession, type AuthSession } from "./identity";
 
 const encoder = new TextEncoder();
 
@@ -32,7 +31,6 @@ export async function signInWithGoogle(): Promise<AuthSession> {
     throw new ApiClientError("IDENTITY_UNAVAILABLE", "This browser does not support sign-in.");
   }
 
-  const anonId = await getAnonId();
   const verifier = randomToken(48);
   const challenge = await pkceChallenge(verifier);
   const state = randomToken(16);
@@ -42,7 +40,6 @@ export async function signInWithGoogle(): Promise<AuthSession> {
   start.searchParams.set("challenge", challenge);
   start.searchParams.set("state", state);
   start.searchParams.set("redirect", redirect);
-  start.searchParams.set("anonId", anonId);
 
   let callback: string | undefined;
   try {
@@ -68,10 +65,9 @@ export async function signInWithGoogle(): Promise<AuthSession> {
   const code = result.searchParams.get("code");
   if (code === null) throw new ApiClientError("SIGN_IN_FAILED", "Google returned no sign-in code.");
 
-  const exchange = await requestApi<AuthTokenResponse>(apiUrl("/v1/auth/token"), {
+  const exchange = await apiRequest<AuthTokenResponse>("/v1/auth/token", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ code, verifier }),
+    body: { code, verifier },
   });
 
   if (!exchange.ok) throw new ApiClientError(exchange.error.code, exchange.error.error);
