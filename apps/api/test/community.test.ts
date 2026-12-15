@@ -6,6 +6,7 @@ import {
   call,
   captionBody,
   createCaption,
+  makeSegments,
   newAnon,
   newGoogleActor,
   newVideoId,
@@ -119,6 +120,12 @@ describe("reports and moderation", () => {
     }
 
     expect(last).toEqual({ reports: 5, status: "hidden", hidden: true });
+    const hideEvents = await env.DB.prepare(
+      `SELECT COUNT(*) AS count FROM moderation_events WHERE caption_id = ? AND action = 'hide'`,
+    )
+      .bind(caption.id)
+      .first<{ count: number }>();
+    expect(hideEvents?.count).toBe(1);
 
     const publicList = await json<CaptionsResponse>(await call(`/v1/captions?videoId=${videoId}`));
     expect(publicList.captions).toHaveLength(0);
@@ -265,6 +272,53 @@ describe("reports and moderation", () => {
     expect(edited.status).toBe(200);
     expect((await json<{ caption: CaptionDetail }>(edited)).caption.status).toBe("pending");
     expect(await reputationOf(second.id)).toBe(0);
+  });
+
+  test("editing archives reports and lets the same reporter report again", async () => {
+    const author = await newGoogleActor();
+    const videoId = newVideoId();
+    const reporter = newAnon();
+    const { caption } = await json<{ caption: CaptionDetail }>(
+      await createCaption({ token: author.token }, captionBody(videoId)),
+    );
+    const first = await call(
+      `/v1/captions/${caption.id}/report`,
+      { method: "POST", body: JSON.stringify({ reason: "wrong lyrics" }) },
+      { anon: reporter },
+    );
+    expect((await json<{ reports: number }>(first)).reports).toBe(1);
+
+    const edited = await call(
+      `/v1/captions/${caption.id}`,
+      {
+        method: "PUT",
+        body: captionBody(videoId, { title: "Edited", segments: makeSegments(4) }),
+      },
+      { token: author.token },
+    );
+    expect(edited.status).toBe(200);
+    expect((await json<{ caption: CaptionDetail }>(edited)).caption.reports).toBe(0);
+
+    const active = await env.DB.prepare(
+      `SELECT COUNT(*) AS count FROM reports WHERE caption_id = ?`,
+    )
+      .bind(caption.id)
+      .first<{ count: number }>();
+    const archived = await env.DB.prepare(
+      `SELECT COUNT(*) AS count FROM report_history WHERE caption_id = ?`,
+    )
+      .bind(caption.id)
+      .first<{ count: number }>();
+    expect(active?.count).toBe(0);
+    expect(archived?.count).toBe(1);
+
+    const again = await call(
+      `/v1/captions/${caption.id}/report`,
+      { method: "POST", body: JSON.stringify({ reason: "still wrong" }) },
+      { anon: reporter },
+    );
+    expect(again.status).toBe(200);
+    expect((await json<{ reports: number }>(again)).reports).toBe(1);
   });
 
   test("admin routes require a token", async () => {

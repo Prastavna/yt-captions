@@ -95,9 +95,17 @@ async function loadLocalOnly(id: string, generation: number): Promise<void> {
 }
 
 async function load(): Promise<void> {
-  const id = videoId.value;
-  if (id === null) return;
   const generation = ++loadGeneration;
+  const id = videoId.value;
+  if (id === null) {
+    captions.value = [];
+    mine.value = [];
+    localOnly.value = [];
+    leaderboard.value = [];
+    listLoading.value = false;
+    error.value = null;
+    return;
+  }
 
   listLoading.value = true;
   error.value = null;

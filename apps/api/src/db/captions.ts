@@ -19,7 +19,6 @@ export interface CaptionRow {
   downvotes: number;
   score: number;
   reports: number;
-  reports_reset_at: string | null;
   status: CaptionStatus;
   created_at: string;
   updated_at: string;
@@ -199,7 +198,7 @@ export function updateCaptionContentStatement(
     .prepare(
       `UPDATE captions SET
          title = ?, segments = ?, segments_hash = ?, line_count = ?, duration_ms = ?,
-         reports = 0, reports_reset_at = ?, status = ?, updated_at = ?
+         reports = 0, status = ?, updated_at = ?
        WHERE id = ? AND status = ?
        RETURNING *`,
     )
@@ -209,7 +208,6 @@ export function updateCaptionContentStatement(
       segmentsHash,
       lineCount,
       durationMs,
-      now,
       status,
       now,
       id,
@@ -222,10 +220,18 @@ export function setCaptionStatusStatement(
   id: string,
   status: CaptionStatus,
   now: string,
+  expectedStatus?: CaptionStatus,
 ): D1PreparedStatement {
+  if (expectedStatus === undefined) {
+    return db
+      .prepare(`UPDATE captions SET status = ?, updated_at = ? WHERE id = ? RETURNING *`)
+      .bind(status, now, id);
+  }
   return db
-    .prepare(`UPDATE captions SET status = ?, updated_at = ? WHERE id = ? RETURNING *`)
-    .bind(status, now, id);
+    .prepare(
+      `UPDATE captions SET status = ?, updated_at = ? WHERE id = ? AND status = ? RETURNING *`,
+    )
+    .bind(status, now, id, expectedStatus);
 }
 
 export async function setCaptionStatus(

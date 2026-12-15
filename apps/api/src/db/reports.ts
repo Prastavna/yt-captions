@@ -27,13 +27,7 @@ export async function insertReportStatement(
 
 export async function countReports(db: D1Database, captionId: string): Promise<number> {
   const row = await db
-    .prepare(
-      `SELECT COUNT(*) AS count
-       FROM reports r
-       JOIN captions c ON c.id = r.caption_id
-       WHERE r.caption_id = ?
-         AND (c.reports_reset_at IS NULL OR r.created_at > c.reports_reset_at)`,
-    )
+    .prepare(`SELECT COUNT(*) AS count FROM reports WHERE caption_id = ?`)
     .bind(captionId)
     .first<{ count: number }>();
   return row?.count ?? 0;
@@ -57,4 +51,40 @@ export function setReportCountStatement(
   count: number,
 ): D1PreparedStatement {
   return db.prepare(`UPDATE captions SET reports = ? WHERE id = ?`).bind(count, captionId);
+}
+
+/** Moves active reports into history before an author edit resets the count. */
+export function archiveReportsStatement(
+  db: D1Database,
+  captionId: string,
+  updatedAt: string,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO report_history (id, user_id, caption_id, reason, created_at, archived_at)
+       SELECT id, user_id, caption_id, reason, created_at, ?
+       FROM reports
+       WHERE caption_id = ?
+         AND EXISTS (SELECT 1 FROM captions WHERE id = ? AND updated_at = ?)`,
+    )
+    .bind(updatedAt, captionId, captionId, updatedAt);
+}
+
+/** Deletes active reports after a successful edit (the history copy is kept). */
+export function deleteReportsAfterEditStatement(
+  db: D1Database,
+  captionId: string,
+  updatedAt: string,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `DELETE FROM reports
+       WHERE caption_id = ?
+         AND EXISTS (SELECT 1 FROM captions WHERE id = ? AND updated_at = ?)`,
+    )
+    .bind(captionId, captionId, updatedAt);
+}
+
+export function clearReportsStatement(db: D1Database, captionId: string): D1PreparedStatement {
+  return db.prepare(`DELETE FROM reports WHERE caption_id = ?`).bind(captionId);
 }

@@ -6,7 +6,8 @@ import {
   toCaptionSummary,
   type CaptionRow,
 } from "../db/captions";
-import { recordModerationEventStatement } from "../db/moderation";
+import { recordModerationEventIfChangedStatement } from "../db/moderation";
+import { clearReportsStatement } from "../db/reports";
 import { recomputeAuthorReputationStatement } from "../db/votes";
 
 export type ModerationAction = "approve" | "reject" | "hide" | "restore";
@@ -35,32 +36,36 @@ export async function moderateCaption(
   }
 
   const now = new Date().toISOString();
+  const target = TARGET[input.action];
   const statements: D1PreparedStatement[] = [
-    setCaptionStatusStatement(db, caption.id, TARGET[input.action], now),
-  ];
-  if (input.action === "approve" || input.action === "restore") {
-    // A restored/approved caption starts with a clean report slate, otherwise
-    // the next report would immediately cross the hide threshold again.
-    statements.push(
-      db.prepare(`DELETE FROM reports WHERE caption_id = ?`).bind(caption.id),
-      db
-        .prepare(`UPDATE captions SET reports = 0, reports_reset_at = NULL WHERE id = ?`)
-        .bind(caption.id),
-    );
-  }
-  statements.push(
-    recordModerationEventStatement(db, {
+    setCaptionStatusStatement(db, caption.id, target, now, caption.status),
+    recordModerationEventIfChangedStatement(db, {
       captionId: caption.id,
       actor,
       action: input.action,
       note: input.note ?? null,
       now,
     }),
-    recomputeAuthorReputationStatement(db, caption.id),
-  );
+  ];
+  if (input.action === "approve" || input.action === "restore") {
+    // A restored/approved caption starts with a clean report slate, otherwise
+    // the next report would immediately cross the hide threshold again.
+    statements.push(
+      clearReportsStatement(db, caption.id),
+      db
+        .prepare(
+          `UPDATE captions SET reports = 0
+           WHERE id = ? AND status = ? AND updated_at = ?`,
+        )
+        .bind(caption.id, target, now),
+    );
+  }
+  statements.push(recomputeAuthorReputationStatement(db, caption.id));
   const results = await db.batch(statements);
   const updated = results[0]?.results?.[0] as CaptionRow | undefined;
-  if (updated === undefined) throw notFound("Caption not found.");
+  if (updated === undefined) {
+    throw conflict("Caption state changed. Reload and try again.", "CAPTION_CHANGED");
+  }
 
   const finalRow = await getCaptionRow(db, caption.id, null);
   return toCaptionSummary(finalRow ?? updated, null);

@@ -22,6 +22,7 @@ import {
   updateCaptionContentStatement,
   type CaptionRow,
 } from "../db/captions";
+import { archiveReportsStatement, deleteReportsAfterEditStatement } from "../db/reports";
 import { recomputeAuthorReputationStatement } from "../db/votes";
 
 function isUniqueViolation(error: unknown): boolean {
@@ -121,6 +122,8 @@ export async function updateCaption(
         status,
         now,
       ),
+      archiveReportsStatement(db, id, now),
+      deleteReportsAfterEditStatement(db, id, now),
       recomputeAuthorReputationStatement(db, id),
     ]);
     const updated = results[0]?.results?.[0] as CaptionRow | undefined;

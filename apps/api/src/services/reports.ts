@@ -35,10 +35,7 @@ export async function reportCaption(
   if (caption === null || caption.status === "removed") throw notFound("Caption not found.");
   if (caption.user_id === user.id) throw notFound("Caption not found.");
 
-  let now = new Date().toISOString();
-  if (caption.reports_reset_at !== null && now <= caption.reports_reset_at) {
-    now = new Date(Date.parse(caption.reports_reset_at) + 1).toISOString();
-  }
+  const now = new Date().toISOString();
 
   await insertReportStatement(db, {
     id: crypto.randomUUID(),
@@ -51,25 +48,25 @@ export async function reportCaption(
   const reports = await countReports(db, captionId);
 
   if (reports >= REPORT_HIDE_THRESHOLD) {
-    const transitioned = await db
-      .prepare(
-        `UPDATE captions SET reports = ?, status = 'hidden', updated_at = ?
-         WHERE id = ? AND status = 'published' AND updated_at = ?
-         RETURNING id`,
-      )
-      .bind(reports, now, captionId, caption.updated_at)
-      .first<{ id: string }>();
-
-    if (transitioned !== null) {
-      await db.batch([
-        db
-          .prepare(
-            `INSERT INTO moderation_events (id, caption_id, actor, action, note, created_at)
-             VALUES (?, ?, 'system', 'hide', ?, ?)`,
-          )
-          .bind(crypto.randomUUID(), captionId, `${reports} reports`, now),
-        recomputeAuthorReputationStatement(db, captionId),
-      ]);
+    const results = await db.batch([
+      db
+        .prepare(
+          `UPDATE captions SET reports = ?, status = 'hidden', updated_at = ?
+           WHERE id = ? AND status = 'published' AND updated_at = ?
+           RETURNING id`,
+        )
+        .bind(reports, now, captionId, caption.updated_at),
+      db
+        .prepare(
+          `INSERT INTO moderation_events (id, caption_id, actor, action, note, created_at)
+           SELECT ?, ?, 'system', 'hide', ?, ?
+           WHERE changes() > 0`,
+        )
+        .bind(crypto.randomUUID(), captionId, `${reports} reports`, now),
+      recomputeAuthorReputationStatement(db, captionId),
+    ]);
+    const transitioned = ((results[0]?.results?.length ?? 0) as number) > 0;
+    if (transitioned) {
       return { reports, status: "hidden", hidden: true };
     }
 
