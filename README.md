@@ -71,7 +71,9 @@ secrets, optionally configure Google OAuth, apply migrations, then
 ## Release
 
 Bump the version, then run `./scripts/release.sh`. Artifacts land in `release/`.
-Tagging `v*` produces a GitHub release with the ZIPs and checksums.
+Tagging `v*` produces a GitHub release with the ZIPs, checksums and build
+provenance attestations. Verify a downloaded archive with
+`gh attestation verify <archive> --repo <owner>/<repo>`.
 
 Store copy lives in [store/listing.md](./store/listing.md); policies live in
 [docs/](./docs). Replace the placeholder contact before publishing.
