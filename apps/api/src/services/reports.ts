@@ -5,6 +5,21 @@ import { getCaptionRow } from "../db/captions";
 import { countReports, insertReportStatement } from "../db/reports";
 import { recomputeAuthorReputationStatement } from "../db/votes";
 
+async function refreshReportCount(
+  db: D1Database,
+  captionId: string,
+  userId: string,
+): Promise<{ status: ReportResponse["status"]; reports: number }> {
+  const current = await getCaptionRow(db, captionId, userId);
+  if (current === null || current.status === "removed") throw notFound("Caption not found.");
+  const reports = await countReports(db, captionId);
+  await db
+    .prepare(`UPDATE captions SET reports = ? WHERE id = ? AND updated_at = ?`)
+    .bind(reports, captionId, current.updated_at)
+    .run();
+  return { status: current.status, reports };
+}
+
 /**
  * Records a report. Reporting twice is idempotent. When the threshold is
  * reached a published caption is hidden and a system moderation event is
@@ -34,53 +49,42 @@ export async function reportCaption(
   }).then((statement) => statement.run());
 
   const reports = await countReports(db, captionId);
-  let status = caption.status;
 
   if (reports >= REPORT_HIDE_THRESHOLD) {
-    const results = await db.batch([
-      db
-        .prepare(
-          `UPDATE captions SET reports = ?, status = 'hidden', updated_at = ?
-           WHERE id = ? AND status = 'published'
-           RETURNING id`,
-        )
-        .bind(reports, now, captionId),
-      db
-        .prepare(
-          `INSERT INTO moderation_events (id, caption_id, actor, action, note, created_at)
-           SELECT ?, ?, 'system', 'hide', ?, ?
-           WHERE EXISTS (
-             SELECT 1 FROM captions WHERE id = ? AND status = 'hidden' AND updated_at = ?
-           )`,
-        )
-        .bind(crypto.randomUUID(), captionId, `${reports} reports`, now, captionId, now),
-      recomputeAuthorReputationStatement(db, captionId),
-    ]);
-    const hiddenNow = ((results[0]?.results?.length ?? 0) as number) > 0;
-    if (hiddenNow) {
-      status = "hidden";
-    } else {
-      await db
-        .prepare(`UPDATE captions SET reports = ? WHERE id = ? AND status != 'removed'`)
-        .bind(reports, captionId)
-        .run();
-      const current = await getCaptionRow(db, captionId, user.id);
-      if (current === null || current.status === "removed") {
-        throw notFound("Caption not found.");
-      }
-      status = current.status;
+    const transitioned = await db
+      .prepare(
+        `UPDATE captions SET reports = ?, status = 'hidden', updated_at = ?
+         WHERE id = ? AND status = 'published' AND updated_at = ?
+         RETURNING id`,
+      )
+      .bind(reports, now, captionId, caption.updated_at)
+      .first<{ id: string }>();
+
+    if (transitioned !== null) {
+      await db.batch([
+        db
+          .prepare(
+            `INSERT INTO moderation_events (id, caption_id, actor, action, note, created_at)
+             VALUES (?, ?, 'system', 'hide', ?, ?)`,
+          )
+          .bind(crypto.randomUUID(), captionId, `${reports} reports`, now),
+        recomputeAuthorReputationStatement(db, captionId),
+      ]);
+      return { reports, status: "hidden", hidden: true };
     }
-  } else {
-    await db
-      .prepare(`UPDATE captions SET reports = ? WHERE id = ? AND status != 'removed'`)
-      .bind(reports, captionId)
-      .run();
-    const current = await getCaptionRow(db, captionId, user.id);
-    if (current === null || current.status === "removed") {
-      throw notFound("Caption not found.");
-    }
-    status = current.status;
+
+    const refreshed = await refreshReportCount(db, captionId, user.id);
+    return {
+      reports: refreshed.reports,
+      status: refreshed.status,
+      hidden: refreshed.status === "hidden",
+    };
   }
 
-  return { reports, status, hidden: status === "hidden" };
+  const refreshed = await refreshReportCount(db, captionId, user.id);
+  return {
+    reports: refreshed.reports,
+    status: refreshed.status,
+    hidden: refreshed.status === "hidden",
+  };
 }

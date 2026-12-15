@@ -2,6 +2,9 @@ import { describe, expect, test } from "vitest";
 import { env } from "cloudflare:test";
 import type { UserProfile } from "@yt-captions/shared";
 import { signJwt } from "../src/lib/jwt";
+import { sha256Base64Url, sha256Hex } from "../src/lib/crypto";
+import { insertAuthCode } from "../src/db/oauth";
+import { exchangeAuthCode } from "../src/services/auth";
 import { call, newAnon, newGoogleActor } from "./helpers";
 
 async function json<T>(response: Response): Promise<T> {
@@ -61,6 +64,17 @@ describe("session tokens", () => {
     expect((await json<{ user: UserProfile }>(me)).user.id).toBe(body.user.id);
   });
 
+  test("anonymous credential creation is limited per IP", async () => {
+    const headers = { "cf-connecting-ip": "198.51.100.77" };
+    let status = 200;
+    for (let index = 0; index < 11; index += 1) {
+      const response = await call("/v1/auth/anon", { method: "POST", headers });
+      status = response.status;
+      if (status !== 200) break;
+    }
+    expect(status).toBe(429);
+  });
+
   test("anonymous users get a stable profile", async () => {
     const anon = newAnon();
     const first = await json<{ user: UserProfile }>(await call("/v1/me", {}, { anon }));
@@ -118,5 +132,26 @@ describe("google sign-in", () => {
       body: JSON.stringify({ code: "not-a-real-code", verifier: "b".repeat(43) }),
     });
     expect(response.status).toBe(401);
+  });
+
+  test("a wrong PKCE verifier does not burn the one-time code", async () => {
+    const actor = await newGoogleActor();
+    const code = "valid-one-time-code-value";
+    const verifier = "v".repeat(43);
+    const challenge = await sha256Base64Url(verifier);
+    const timestamp = new Date().toISOString();
+    await insertAuthCode(env.DB, {
+      code_hash: await sha256Hex(code),
+      user_id: actor.id,
+      challenge,
+      created_at: timestamp,
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+    });
+
+    await expect(exchangeAuthCode(env, { code, verifier: "w".repeat(43) })).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+    const exchanged = await exchangeAuthCode(env, { code, verifier });
+    expect(exchanged.user.id).toBe(actor.id);
   });
 });
